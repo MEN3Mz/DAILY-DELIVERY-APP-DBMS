@@ -1,0 +1,38 @@
+@model Frontend.ViewModels.CustomerBusiness
+@using Frontend.ViewModels
+@{
+    var onFavorites = ViewContext.RouteData.Values["controller"]?.ToString() == "CustomerPortal";
+    var photo = CustomerImages.Cover(Model.Name, Model.Type, Model.FoodCategory);
+}
+<article class="market-card" data-saved-card="@onFavorites.ToString().ToLowerInvariant()" data-business="@Model.Id" data-business-type="@Model.Type" data-search="@($"{Model.Name} {Model.Category} {Model.Description} {string.Join(" ", Model.ProductCategories)}")"
+         data-menu-categories="@System.Text.Json.JsonSerializer.Serialize(Model.MenuCategories ?? [])" data-category="@Model.Category" data-food-category="@Model.FoodCategory" data-favourite="@Model.IsFavorite.ToString().ToLowerInvariant()"
+         data-recommended="@Model.IsRecommended.ToString().ToLowerInvariant()">
+    <div class="market-card-media">
+        <partial name="_BusinessImage" model='new BusinessImageModel(photo, "market-cover-photo", Model.Type == "Pharmacy" ? "cross" : "utensils")' />
+        <partial name="_FavoriteButton" model='new FavoriteButtonModel(Model.Id, Model.Name, Model.IsFavorite, OnFavoritesPage: onFavorites)' />
+    </div>
+    <div class="market-card-content">
+        <div class="business-identity">
+            <partial name="_BusinessLogo" model="Model.Name" />
+            <div>
+                <h3>@Model.Name</h3>
+                <p class="market-business-category">@Model.Category</p>
+            </div>
+        </div>
+        <div class="market-business-meta">
+            <p class="market-meta">
+                <span class="local-icon icon-star card-star" aria-hidden="true"></span>
+                @(Model.Rating is decimal rating ? $"{rating:0.0} ({Model.ReviewCount} reviews)" : "No ratings yet")
+            </p>
+            <span class="business-status @(Model.IsOpen ? "is-open" : "")">@(Model.IsOpen ? "Open now" : "Closed")</span>
+        </div>
+        <div class="market-business-meta market-delivery-meta">
+            <span><span class="local-icon icon-clock" aria-hidden="true"></span> @Model.DeliveryMinutes min</span>
+            <span><span class="local-icon icon-truck" aria-hidden="true"></span> EGP @Model.DeliveryFee.ToString("0.00") delivery</span>
+        </div>
+        <a class="button market-business-action" asp-controller="Customer" asp-action="Business" asp-route-id="@Model.Id">
+            @(Model.Type == "Pharmacy" ? "Browse pharmacy" : "Explore menu")
+            <span class="market-sr-only"> for @Model.Name</span><span aria-hidden="true">↗</span>
+        </a>
+    </div>
+</article>

@@ -1,0 +1,146 @@
+@using System.Globalization
+@using Frontend.Data
+@using Frontend.ViewModels
+@model AdminTableModel
+@{
+    var panel = Model.Panel;
+    var kind = panel.Actions;
+    var hasActions = kind is "Approval" or "BusinessAdmin" or "Customers"
+        || Model.Page.IsSuperAdmin && kind is ("Zones" or "Admins");
+    var columns = Enumerable.Range(0, panel.Columns.Length)
+        .Where(index => !(index == 0 && panel.Columns[index] == "ID") &&
+            !(kind == "Customers" && panel.Columns[index] is ("Username" or "Can lift blacklist")) &&
+            !(Model.Index == 10 && panel.Columns[index] == "Percentage")).ToArray();
+    var filters = panel.Columns.Select((label, index) => (label, index))
+        .Where(column => !(Model.Index == 2 && Model.Page.RevenueFilter is not null) &&
+            column.label is ("Type" or "Zone" or "Active zone" or "Status" or "Role")).ToArray();
+    var searchable = Model.Index is 0 or 4 or 5 or 7 or 8 or 9 or 10 or 13 || panel.Rows.Count > 12;
+    var empty = panel.Title == "Reviews rated 2 stars or less"
+        ? ("No reviews rated 2 stars or less", "Low-rated reviews for businesses in your scope will appear here.")
+        : Model.Index switch
+    {
+        0 => ("No applications awaiting approval", "New business applications will appear here."),
+        1 => ("Order totals reconcile", "No discrepancies were returned for the orders you manage."),
+        2 or 11 or 12 or 14 => ("No activity for this period", "Try adjusting the report dates."),
+        5 => ("No businesses in your directory", "Businesses you manage will appear here."),
+        9 => ("No customers in your directory", "Customers in your assigned scope will appear here."),
+        10 => ("No active vouchers", "Issued vouchers appear here while they are available."),
+        13 => ("No product sales to rank yet", "Products appear here after eligible sales are recorded."),
+        _ => ("No activity to show yet", "This report will update as relevant activity is recorded.")
+    };
+
+    var numericColumns = columns.ToDictionary(column => column,
+        column => panel.Rows.Any(row => row[column] is int or long or decimal or double));
+    bool Numeric(int col) => numericColumns[col];
+    string FormatCell(object? value, string label) => value switch
+    {
+        null or DBNull when label == "Average rating" => "Not rated",
+        null or DBNull => "—",
+        decimal amount when label.Contains("EGP") || label is "Expected total" or "Order total" or "Payment" or "Gross sales" or "Delivery fees" or "Commission" or "Sales" => $"EGP {amount:N2}",
+        bool flag => flag ? "Yes" : "No",
+        DateTime date when label == "Date" => date.ToString("d MMM yyyy"),
+        _ => ManagementDatabase.Format(value)
+    };
+}
+<section id="panel-@Model.Index" class="admin-card admin-table-card" aria-label="@panel.Title" data-admin-table>
+    @if (Model.ShowTitle)
+    {
+        <header class="admin-card-header">
+            <h2>@(Model.Index == 2 ? "Revenue by zone and business type" : panel.Title)</h2>
+            @if (Model.Index == 4) { <span class="admin-muted">All-time performance</span> }
+        </header>
+    }
+    @if (panel.Rows.Count == 0)
+    {
+        <partial name="_AdminEmptyState" model="empty" />
+    }
+    else
+    {
+        @if (searchable || filters.Length > 0)
+        {
+            <partial name="_AdminTableToolbar" model="new AdminToolbarModel(Model.Index, panel.Rows, searchable, filters)" />
+        }
+        <div class="admin-table-scroll" tabindex="0" role="region" aria-label="@panel.Title table">
+            <table>
+                <thead>
+                    <tr>
+                        @foreach (var column in columns)
+                        {
+                            <th scope="col" class="@(Numeric(column) ? "admin-number" : null)">
+                                <button type="button" data-sort-column="@column" data-sort-number="@Numeric(column).ToString().ToLowerInvariant()">@panel.Columns[column]<span aria-hidden="true">↕</span></button>
+                            </th>
+                        }
+                        @if (hasActions) { <th scope="col">Actions</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in panel.Rows)
+                    {
+                        <tr data-admin-row>
+                            @foreach (var column in columns)
+                            {
+                                var label = panel.Columns[column];
+                                var isIdentity = label is "Business" or "Customer" or "Administrator" or "Rider";
+                                var raw = row[column];
+                                var value = FormatCell(raw, label);
+                                var sort = raw is DateTime time ? time.ToString("s", CultureInfo.InvariantCulture) : Convert.ToString(raw, CultureInfo.InvariantCulture);
+                                var tone = value switch
+                                {
+                                    "Active" => "positive", "Pending" => "warning", "Suspended" or "Rejected" or "Blacklisted" => "danger",
+                                    "Super Admin" => "orange", "Zone Admin" => "olive", _ => "neutral"
+                                };
+                                <td data-column="@column" data-sort-value="@sort" class="@(Numeric(column) ? "admin-number" : null)">
+                                    @if (isIdentity)
+                                    {
+                                        <div class="admin-person" data-business-type='@(label == "Business" && kind is ("BusinessAdmin" or "Approval") ? row[2] : null)'>
+                                            @if (label == "Business" && kind is "BusinessAdmin" or "Approval")
+                                            {
+                                                <partial name="_BusinessLogo" model="value" />
+                                            }
+                                            else if (label != "Business")
+                                            {
+                                                <partial name="_AdminAvatar" model="value" />
+                                            }
+                                            <div><strong>@value</strong>
+                                            @if (kind == "Customers" && row[5] is string username) { <small>@@@username</small> }
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (label is "Status" or "Role")
+                                    {
+                                        <partial name="_AdminPill" model="(value, tone)" />
+                                    }
+                                    else if (Model.Index == 10 && label == "Amount")
+                                    {
+                                        @(row[3] is true ? $"{raw:0.##}%" : $"EGP {raw:N2}")
+                                    }
+                                    else if (Model.Index == 4 && label == "Rating")
+                                    {
+                                        @if (raw is decimal rating)
+                                        {
+                                            <span class="admin-rating"><span aria-hidden="true">★</span> @rating.ToString("0.0")</span>
+                                        }
+                                        else { <span class="admin-muted">Not rated</span> }
+                                    }
+                                    else { @value }
+                                </td>
+                            }
+                            @if (hasActions)
+                            {
+                                <td class="admin-action-cell"><partial name="_AdminActions" model="(Model.Page, kind!, row, Model.Index)" /></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="admin-filter-empty" data-admin-no-match hidden>No matches. Try changing your search or filters.</p>
+        <footer class="admin-pagination" data-admin-pagination hidden>
+            <span data-admin-pagination-label aria-live="polite"></span>
+            <div>
+                <button class="admin-button admin-secondary" type="button" data-admin-prev>Previous</button>
+                <button class="admin-button admin-secondary" type="button" data-admin-next>Next</button>
+            </div>
+        </footer>
+    }
+</section>

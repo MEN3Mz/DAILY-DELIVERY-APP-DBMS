@@ -1,0 +1,84 @@
+@model (Frontend.ViewModels.ManagementViewModel Page, string Kind, object?[] Row)
+@{
+    var row = Model.Row;
+}
+@if (Model.Kind == "Approval" || (Model.Kind == "BusinessAdmin" && row[4] is "Pending"))
+{
+    <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-row-form">
+        <input type="hidden" name="target" value="@row[0]">
+        <button class="button management-approve" name="action" value="approve">Approve</button>
+        <details>
+            <summary class="button management-reject">Reject</summary>
+            <p>The application will be marked rejected.</p>
+            <button class="button management-reject" name="action" value="reject">Confirm rejection</button>
+        </details>
+    </form>
+}
+else if (Model.Kind == "BusinessAdmin" && row[4] is "Active")
+{
+    <details>
+        <summary class="button management-danger-button">Suspend</summary>
+        <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-fields">
+            <input type="hidden" name="target" value="@row[0]">
+            <label>Suspension reason<textarea name="description" maxlength="255" required></textarea></label>
+            <button class="button management-danger-button" name="action" value="suspend">Confirm suspension</button>
+        </form>
+    </details>
+}
+else if (Model.Kind == "BusinessAdmin" && row[4] is "Suspended" && Model.Page.IsSuperAdmin)
+{
+    <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)'>
+        <input type="hidden" name="target" value="@row[0]">
+        <button class="button management-approve" name="action" value="reinstate">Reinstate</button>
+    </form>
+}
+else if (Model.Kind == "Zones" && Model.Page.IsSuperAdmin)
+{
+    <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-row-form">
+        <input type="hidden" name="target" value="@row[0]">
+        <label>New fee <input type="number" name="price" value="@Convert.ToString(row[2], System.Globalization.CultureInfo.InvariantCulture)" min="0" step=".01" required></label>
+        <button class="button button-primary" name="action" value="zone-fee">Save fee</button>
+    </form>
+}
+else if (Model.Kind == "Admins" && Model.Page.IsSuperAdmin && row[2] is "Zone Admin")
+{
+    <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-row-form">
+        <input type="hidden" name="target" value="@row[0]">
+        <label>Zone <select name="Options.ZoneId" required><option value="">Choose zone</option>
+            @foreach (var zone in Model.Page.Zones) { <option value="@zone.Id" selected="@(Equals(row[3], zone.Name))">@zone.Name</option> }
+        </select></label>
+        <button class="button button-primary" name="action" value="assign-zone">Assign zone</button>
+    </form>
+}
+else if (Model.Kind == "Customers")
+{
+    @if (row[2] is "Blacklisted")
+    {
+        <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)'>
+            <input type="hidden" name="target" value="@row[0]">
+            <button class="button management-approve" name="action" value="lift-blacklist">Lift blacklist</button>
+        </form>
+    }
+    else
+    {
+        <details>
+            <summary class="button button-primary">Issue voucher</summary>
+            <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-fields">
+                <input type="hidden" name="target" value="@row[0]">
+                <label>Code<input name="name" maxlength="30" required></label>
+                <label>Discount type<select name="available"><option value="false">EGP</option><option value="true">Percentage</option></select></label>
+                <label>Amount<input type="number" name="price" min=".01" step=".01" required></label>
+                <label>Expires<input type="date" name="Options.Expiry" required></label>
+                <button class="button button-primary" name="action" value="voucher">Issue voucher</button>
+            </form>
+        </details>
+        <details>
+            <summary class="button management-danger-button">Blacklist</summary>
+            <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-fields">
+                <input type="hidden" name="target" value="@row[0]">
+                <label>Reason<textarea name="description" maxlength="255" required></textarea></label>
+                <button class="button management-danger-button" name="action" value="blacklist">Confirm blacklist</button>
+            </form>
+        </details>
+    }
+}

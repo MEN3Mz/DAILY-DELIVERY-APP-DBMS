@@ -1,0 +1,103 @@
+@model Frontend.ViewModels.CustomerHomeViewModel
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Home · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+    <link rel="stylesheet" href="~/css/customer-home.css" asp-append-version="true">
+    <script src="~/js/customer-home.js" asp-append-version="true" defer></script>
+</head>
+<body class="customer-page customer-home">
+    <partial name="_CustomerHeader" model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.Address, Model.CartQuantity, IsHome: true)" />
+    <main>
+        <div class="home-hero-band">
+        <page-container>
+            <section class="delivery-hero" aria-labelledby="delivery-title">
+                <div class="delivery-hero-copy">
+                    <h1 id="delivery-title">Delivering <em>good vibes.</em></h1>
+                    <p>Your favorite local businesses,<br>right at your door.</p>
+                    <partial name="_MarketSearch" />
+                </div>
+                <img class="delivery-hero-art" src="~/images/delivery-hero-home.png" asp-append-version="true"
+                     width="1536" height="1024" alt="" fetchpriority="high">
+            </section>
+            @if (Frontend.ViewModels.CustomerNotices.ShouldDisplay(Model.Notice))
+            {
+                <p class="market-notice" role="status">@Model.Notice</p>
+            }
+            <nav class="market-tabs" aria-label="Business type">
+                <a href="#restaurants" data-market-tab="restaurants" aria-controls="restaurants" aria-current="page">
+                    <span class="local-icon icon-utensils" aria-hidden="true"></span>
+                    <span>Restaurants</span>
+                    <span class="market-tab-arrow local-icon icon-chevron" aria-hidden="true"></span>
+                </a>
+                <a href="#pharmacies" data-market-tab="pharmacies" aria-controls="pharmacies">
+                    <span class="local-icon icon-cross" aria-hidden="true"></span>
+                    <span>Pharmacies</span>
+                    <span class="market-tab-arrow local-icon icon-chevron" aria-hidden="true"></span>
+                </a>
+            </nav>
+        </page-container>
+        </div>
+        <div class="home-listings-background">
+        <page-container class="home-content">
+            @foreach (var pharmacy in new[] { false, true })
+            {
+                var type = pharmacy ? "Pharmacy" : "Restaurant";
+                var group = pharmacy ? "pharmacies" : "restaurants";
+                var businesses = Model.Businesses.Where(business => business.Type == type).ToArray();
+                var categories = businesses.SelectMany(business => business.MenuCategories ?? [])
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray();
+                <div class="market-panel" id="@group" hidden="@pharmacy">
+                    <section class="market-listing" aria-labelledby="@($"{group}-title")">
+                        <header class="market-section-heading">
+                            <div>
+                                <h2 id="@($"{group}-title")" data-list-title tabindex="-1">All @group</h2>
+                            </div>
+                            <div class="market-filters">
+                                <label class="market-favourites-switch favorite-filter">
+                                    <input type="checkbox" role="switch" data-business-favourites>
+                                    <partial name="_FavoriteHeart" />
+                                    <span>Favourites</span>
+                                </label>
+                                <partial name="_RecommendedToggle" />
+                                @if (categories.Length > 0)
+                                {
+                                    <label class="market-filter-dropdown">
+                                        <span class="market-sr-only">Product category</span>
+                                        <select data-category-filter="menuCategories">
+                                            <option value="">All categories</option>
+                                            @foreach (var category in categories)
+                                            {
+                                                <option value="@category">@category</option>
+                                            }
+                                        </select>
+                                    </label>
+                                }
+                            </div>
+                        </header>
+                        <div class="market-grid">
+                            @foreach (var business in businesses)
+                            {
+                                <partial name="_BusinessCard" model="business" view-data="ViewData" />
+                            }
+                        </div>
+                        <p class="market-empty" data-empty data-group="@group" hidden="@(businesses.Length != 0)">No @group match your selection.</p>
+                    </section>
+                </div>
+            }
+        </page-container>
+        </div>
+    </main>
+    <footer>
+        <page-container class="market-footer">
+            <partial name="_Brand" model='"/customer"' />
+            <span>Restaurants and pharmacies. Simply, daily.</span>
+        </page-container>
+    </footer>
+</body>
+</html>

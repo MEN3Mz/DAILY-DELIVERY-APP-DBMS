@@ -1,0 +1,220 @@
+@model Frontend.ViewModels.CustomerOrderTrackingViewModel
+@{
+    var order = Model.Order;
+    var single = order.Deliveries.Count == 1 ? order.Deliveries[0] : null;
+    var active = order.Deliveries.Where(part => part.Status is not ("Delivered" or "Cancelled")).ToArray();
+    var completed = order.Deliveries.Where(part => part.Status == "Delivered").ToArray();
+    var showProgress = order.Status != "Cancelled" && (active.Length > 0 || completed.Length > 0);
+    var headline = order.DisplayStatus switch
+    {
+        "On the way" => "Your rider is on the way",
+        "Delivered" => "Your order has arrived",
+        "Cancelled" => "Order cancelled",
+        "Rider assigned" => order.Deliveries.Count == 1 ? "Your rider has been assigned" : "Riders are being assigned",
+        "Placed" => "Your order has been received",
+        "In Progress" when completed.Length > 0 => "Partially delivered",
+        "In Progress" when active.Any(part => part.Status == "Picked Up") => "Your deliveries are underway",
+        "Completed with cancellations" => "Delivery complete with cancellations",
+        _ => order.DisplayStatus
+    };
+    var message = order.DisplayStatus switch
+    {
+        "Completed with cancellations" => "All remaining deliveries have arrived. Some parts were cancelled.",
+        "Delivered" => "Your order has arrived.",
+        "Cancelled" => "This order has been cancelled.",
+        "On the way" => "Your rider has picked up your order.",
+        "Rider assigned" => "A rider has been assigned. We’ll show the next update here.",
+        "In Progress" => "Follow each delivery below for its latest status.",
+        "Placed" => "Your order has been placed. Rider assignment will appear here.",
+        _ => "Follow the latest updates for each delivery below."
+    };
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Track order #@order.Id · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+    <link rel="stylesheet" href="~/css/order-tracking.css" asp-append-version="true">
+</head>
+<body class="customer-page">
+    <partial name="~/Views/Customer/_CustomerHeader.cshtml"
+             model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.ActiveAddress, Model.CartQuantity)" />
+    <main>
+        <page-container class="tracking-page">
+            <header class="tracking-heading">
+                <a class="button tracking-secondary" asp-action="Orders" asp-fragment="@(order.IsPast ? "past-orders" : "active-orders")">← Back to my orders</a>
+                <h1>Track your order</h1>
+                <div class="tracking-heading-actions">
+                    <p class="tracking-heading-order-id">Order #@order.Id</p>
+                    <a class="button tracking-secondary" asp-action="Track" asp-route-orderId="@order.Id">Refresh status</a>
+                </div>
+            </header>
+            @if (Model.Notice is not null)
+            {
+                <p class="cart-notice" role="status">@Model.Notice</p>
+            }
+            <section class="tracking-banner" aria-label="Current delivery status">
+                <div>
+                    <h2>@headline</h2>
+                    @if (order.Status == "Cancelled" || order.DisplayStatus == "Completed with cancellations")
+                    {
+                        <p>@message</p>
+                    }
+                    @if (showProgress && order.Deliveries.Count > 1)
+                    {
+                        <partial name="_DeliveryCompletion" model="(order.DeliveredCount, order.Deliveries.Count)" />
+                    }
+                    @if (single?.EstimatedArrival is DateTime eta)
+                    {
+                        <p class="tracking-banner-progress">Estimated arrival <time datetime="@eta.ToString("s")">@eta.ToString("d MMM, HH:mm")</time></p>
+                    }
+                </div>
+                <partial name="_TrackingScooter" />
+            </section>
+            <div class="tracking-layout">
+                <div class="tracking-deliveries" id="order-deliveries">
+                    @if (order.Deliveries.Count == 0 && order.Status != "Cancelled")
+                    {
+                        <p class="tracking-card">No delivery updates yet.</p>
+                    }
+                    @if (showProgress && active.Length > 0)
+                    {
+                        <section class="tracking-delivery-group" aria-label="Active deliveries">
+                            @foreach (var part in active)
+                            {
+                                <article class="tracking-card">
+                                    <header class="tracking-business-header"><partial name="_TrackingDeliveryHeader" model="part" /></header>
+                                    <partial name="_OrderProgress" model="part" />
+                                    @if (part.EstimatedArrival is DateTime estimate && single is null)
+                                    {
+                                        <p class="tracking-eta">Estimated arrival <time datetime="@estimate.ToString("s")">@estimate.ToString("d MMM, HH:mm")</time></p>
+                                    }
+                                    <partial name="_TrackingDeliveryActivity" model="(order.Id, order.PlacedAt, part)" />
+                                </article>
+                            }
+                        </section>
+                    }
+                    @if (showProgress && completed.Length > 0)
+                    {
+                        <section class="tracking-delivery-group" aria-labelledby="completed-deliveries-title">
+                            <h3 id="completed-deliveries-title">Completed deliveries</h3>
+                            @foreach (var part in completed)
+                            {
+                                <details class="tracking-card completed-delivery-card">
+                                    <summary class="tracking-business-header">
+                                        <partial name="_TrackingDeliveryHeader" model="part" />
+                                        <span class="local-icon icon-chevron" aria-hidden="true"></span>
+                                    </summary>
+                                    <partial name="_TrackingDeliveryActivity" model="(order.Id, order.PlacedAt, part)" />
+                                </details>
+                            }
+                        </section>
+                    }
+                    <details id="order-details" class="tracking-card tracking-details" open>
+                        <summary>Order details <span class="local-icon icon-chevron" aria-hidden="true"></span></summary>
+                        @if (Model.Lines.Count == 0)
+                        {
+                            <ul>
+                                @foreach (var part in order.Deliveries)
+                                {
+                                    <li><strong>@part.Business</strong><span>EGP @part.Subtotal.ToString("0.00")</span></li>
+                                }
+                            </ul>
+                        }
+                        @foreach (var part in order.Deliveries)
+                        {
+                            var lines = Model.Lines.Where(line => line.SuborderId == part.Id).ToArray();
+                            @if (lines.Length > 0)
+                            {
+                                <section>
+                                    <h3>@part.Business</h3>
+                                    <ul>
+                                        @foreach (var item in lines)
+                                        {
+                                            <li>
+                                                <div><strong>@item.Quantity × @item.Name</strong>
+                                                @if (!string.IsNullOrWhiteSpace(item.Notes))
+                                                {
+                                                    <p>@item.Notes</p>
+                                                }</div>
+                                                @if (item.UnitPrice is decimal price)
+                                                {
+                                                    <span>EGP @((item.Quantity * price).ToString("0.00"))</span>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                </section>
+                            }
+                        }
+                    </details>
+                </div>
+                <aside class="tracking-sidebar" aria-label="Order summary and actions">
+                    <section class="tracking-card">
+                        <h2>@(order.ShippingAddress is null ? "Delivery zone" : "Delivery address")</h2>
+                        <div class="business-identity tracking-address">
+                            <span class="account-icon-tile"><span class="local-icon icon-pin" aria-hidden="true"></span></span>
+                            <div><strong>@(order.ShippingAddress ?? order.ShippingZone)</strong>
+                                @if (order.ShippingAddress is not null) { <p>@order.ShippingZone</p> }
+                            </div>
+                        </div>
+                    </section>
+                    <section class="tracking-card tracking-summary">
+                        <h2>Order summary</h2>
+                        <ul class="tracking-summary-businesses">
+                            @foreach (var part in order.Deliveries)
+                            {
+                                var quantity = Model.Lines.Where(line => line.SuborderId == part.Id).Sum(line => line.Quantity);
+                                <li><span>@part.Business</span>@if (quantity > 0) { <span>@quantity @(quantity == 1 ? "item" : "items")</span> }</li>
+                            }
+                        </ul>
+                        <dl class="tracking-totals">
+                            <div><dt>Items subtotal</dt><dd>EGP @order.Deliveries.Sum(part => part.Subtotal).ToString("0.00")</dd></div>
+                            <div><dt>Delivery fees</dt><dd>EGP @order.Deliveries.Sum(part => part.DeliveryFee).ToString("0.00")</dd></div>
+                            @if (order.Discount > 0)
+                            {
+                                <div class="tracking-savings"><dt>Voucher discount</dt><dd>−EGP @order.Discount.ToString("0.00")</dd></div>
+                            }
+                            @if (order.PaymentMethod is not null)
+                            {
+                                <div><dt>Payment method</dt><dd>@order.PaymentMethod</dd></div>
+                            }
+                            <div class="tracking-total"><dt>Total</dt><dd>EGP @order.Total.ToString("0.00")</dd></div>
+                        </dl>
+                    </section>
+                    <div class="tracking-actions">
+                        @if (order.IsPast)
+                        {
+                            <button type="button" class="button button-primary" command="show-modal" commandfor="reorder-@order.Id">Reorder</button>
+                            <partial name="_ReorderDialog" model="(order, Model.Addresses, true)" />
+                        }
+                        <a asp-controller="Customer" asp-action="Home" class="button @(order.IsPast ? "tracking-secondary" : "button-primary")">Continue shopping</a>
+                        @if (order.CanCancel)
+                        {
+                            <details class="tracking-cancel">
+                                <summary class="button tracking-cancel-trigger">Cancel order</summary>
+                                <div class="tracking-card tracking-cancel-confirmation">
+                                <p>@(order.PaymentMethod == "Cash"
+                                    ? $"Cash amount cancelled: EGP {order.RefundAmount:0.00}."
+                                    : $"Refund to your wallet: EGP {order.RefundAmount:0.00}.")</p>
+                                <form method="post" asp-action="OrderAction" asp-route-id="@order.Id">
+                                    <input type="hidden" name="actionType" value="Cancel">
+                                    <input type="hidden" name="fromTracking" value="true">
+                                    <input type="hidden" name="refund" value="@order.RefundAmount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                                    <button type="submit" class="button market-toggle danger-action">Confirm cancellation</button>
+                                </form>
+                                </div>
+                            </details>
+                        }
+                    </div>
+                </aside>
+            </div>
+        </page-container>
+    </main>
+    <script src="~/js/order-tracking.js" asp-append-version="true" defer></script>
+</body>
+</html>

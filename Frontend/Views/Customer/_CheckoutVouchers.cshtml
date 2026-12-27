@@ -1,0 +1,81 @@
+@model Frontend.ViewModels.CustomerCheckoutViewModel
+@{
+    var applied = Model.Vouchers.FirstOrDefault(voucher => voucher.Id == Model.VoucherId);
+}
+<h2 id="checkout-voucher-title"><span class="local-icon icon-ticket" aria-hidden="true"></span> @(applied is null ? "Have a voucher?" : "Voucher")</h2>
+@if (Model.VoucherError is not null)
+{
+    <p class="checkout-voucher-error" role="alert">@Model.VoucherError</p>
+}
+@if (applied is not null)
+{
+    <partial name="_CheckoutAppliedVoucherTicket" model="(applied, Model.VoucherDiscount)" />
+}
+else
+{
+    <p>Apply a voucher to save on your order.</p>
+    <form method="get" asp-action="Checkout" class="checkout-voucher-form" data-voucher-submit>
+        <input type="hidden" name="paymentMethod">
+        <input type="hidden" name="cardId">
+        <label class="market-sr-only" for="checkout-voucher">Voucher code</label>
+        <div>
+            <input id="checkout-voucher" name="voucherCode" placeholder="Enter voucher code"
+                   maxlength="30" autocomplete="off" required value="@Context.Request.Query["voucherCode"]">
+            <button class="button button-primary" type="submit">Apply</button>
+        </div>
+    </form>
+}
+<button type="button" class="checkout-vouchers-link checkout-text-action" command="show-modal"
+        commandfor="checkout-vouchers-dialog" aria-haspopup="dialog">
+    @(applied is null ? "View available vouchers" : "Change voucher") <span aria-hidden="true">›</span>
+</button>
+<dialog id="checkout-vouchers-dialog" class="action-dialog checkout-vouchers-dialog" aria-labelledby="checkout-vouchers-title">
+    <header class="voucher-dialog-header">
+        <span class="voucher-ticket"><span class="local-icon icon-ticket" aria-hidden="true"></span></span>
+        <div>
+            <h2 id="checkout-vouchers-title">Available vouchers</h2>
+            <p>Choose a voucher for this order.</p>
+        </div>
+        <button type="button" class="market-toggle voucher-dialog-close" command="close" commandfor="checkout-vouchers-dialog" aria-label="Close vouchers">×</button>
+    </header>
+    <form method="get" asp-action="Checkout" data-voucher-submit>
+        <input type="hidden" name="paymentMethod">
+        <input type="hidden" name="cardId">
+        @if (Model.Vouchers.Count == 0)
+        {
+            <div class="voucher-dialog-empty">
+                <span class="local-icon icon-ticket" aria-hidden="true"></span>
+                <strong>No available vouchers</strong>
+                <p>If you have a code, you can enter it in checkout.</p>
+            </div>
+        }
+        else
+        {
+            <fieldset class="voucher-list">
+                <legend class="market-sr-only">Choose a voucher</legend>
+                @foreach (var voucher in Model.Vouchers)
+                {
+                    if (applied?.Id == voucher.Id)
+                    {
+                        <partial name="_CheckoutAppliedVoucherTicket" model="(voucher, Model.VoucherDiscount)" />
+                    }
+                    else
+                    {
+                        var eligible = Model.CanUseVoucher(voucher);
+                        <label class="checkout-voucher-option">
+                            <input class="market-sr-only" type="radio" name="voucherId" value="@voucher.Id" required disabled="@(!eligible)"
+                                   data-code="@voucher.Code" data-savings="@voucher.Savings.ToString("0.00")">
+                            <partial name="_VoucherTicket" model='(voucher.Code, voucher.IsPercentage, voucher.Amount, voucher.ExpiresAt, eligible ? (decimal?)voucher.Savings : null, eligible ? "Eligible" : "Unavailable for your current cart")' />
+                            <span class="voucher-check" aria-hidden="true">✓</span>
+                        </label>
+                    }
+                }
+            </fieldset>
+            <p class="voucher-selection-preview" data-voucher-selection aria-live="polite">@(applied is null ? "No voucher selected" : "Remove the applied voucher or choose another.")</p>
+        }
+        <div class="card-action-line voucher-dialog-actions">
+            <button type="button" class="market-toggle" command="close" commandfor="checkout-vouchers-dialog">Cancel</button>
+            <button type="submit" class="button button-primary" data-voucher-apply disabled>Apply voucher</button>
+        </div>
+    </form>
+</dialog>

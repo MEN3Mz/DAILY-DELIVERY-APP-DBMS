@@ -1,0 +1,26 @@
+@model Frontend.ViewModels.AdminToolbarModel
+@{
+    var searchLabel = Model.Index switch
+    {
+        0 or 5 => "Search businesses", 4 or 12 => "Search riders", 7 => "Search zones", 8 => "Search administrators",
+        9 => "Search customers", 10 => "Search vouchers", 13 => "Search products", _ => "Search this table"
+    };
+}
+<div class="admin-table-toolbar">
+    @if (Model.Searchable)
+    {
+        <label class="admin-search">
+            <span class="local-icon icon-search" aria-hidden="true"></span>
+            <input type="search" data-admin-search aria-label="@searchLabel" placeholder="@searchLabel">
+        </label>
+    }
+    @foreach (var (label, column) in Model.Filters)
+    {
+        var values = Model.Rows.Select(row => Convert.ToString(row[column])).Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(value => value);
+        <select data-admin-filter="@column" aria-label="Filter by @label.ToLowerInvariant()">
+            <option value="">@(label switch { "Status" => "All statuses", "Role" => "All roles", "Type" => "All types", _ => "All zones" })</option>
+            @foreach (var value in values) { <option value="@value">@value</option> }
+        </select>
+    }
+</div>

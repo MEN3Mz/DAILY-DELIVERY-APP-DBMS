@@ -1,0 +1,8 @@
+@using Frontend.ViewModels
+@model IReadOnlyList<ManagementMetric>
+<dl class="admin-metrics">
+    @foreach (var metric in Model)
+    {
+        <div class="admin-card admin-metric"><dt>@metric.Label</dt><dd>@metric.Value</dd></div>
+    }
+</dl>

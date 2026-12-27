@@ -1,0 +1,9 @@
+@model (Frontend.ViewModels.CustomerCheckoutVoucher Voucher, decimal Savings)
+@{
+    var voucher = Model.Voucher;
+}
+<div class="checkout-voucher-option checkout-voucher-selected">
+    <partial name="_VoucherTicket" model='(voucher.Code, voucher.IsPercentage, voucher.Amount, voucher.ExpiresAt, (decimal?)Model.Savings, "Applied")' />
+    <a class="checkout-voucher-remove" asp-action="Checkout" asp-route-removeVoucher="true"
+       data-voucher-remove aria-label="Remove voucher @voucher.Code">Remove voucher</a>
+</div>

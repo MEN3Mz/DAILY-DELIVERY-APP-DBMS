@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 480" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="streets" width="258" height="192" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <path d="M6 0v192M135 0v192M0 4h258M0 131h258M135 131 258 4" fill="none" stroke="#48634e" stroke-width="7" opacity=".32"/>
+    </pattern>
+  </defs>
+  <path fill="url(#streets)" d="M0 0h1440v480H0z"/>
+  <path d="M118 384C289 96 402 155 598 238S945 283 1309 91" fill="none" stroke="#e9a044" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 14" opacity=".76"/>
+  <g fill="#f28c24">
+    <circle cx="118" cy="384" r="9"/>
+    <circle cx="598" cy="238" r="9"/>
+    <circle cx="1309" cy="91" r="9"/>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+@model (int Completed, int Total)
+@{
+    var percent = Model.Total > 0 ? Math.Clamp(Model.Completed * 100 / Model.Total, 0, 100) : 0;
+}
+<div class="delivery-progress-summary">
+    <span>@Model.Completed of @Model.Total deliveries completed</span>
+    <div class="delivery-progress-track" role="progressbar" aria-label="Completed deliveries"
+         aria-valuemin="0" aria-valuemax="@Model.Total" aria-valuenow="@Model.Completed">
+        <span style="width: @(percent)%"></span>
+    </div>
+</div>

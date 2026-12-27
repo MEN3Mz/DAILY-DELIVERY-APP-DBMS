@@ -1,0 +1,177 @@
+@using Frontend.Data
+@using Frontend.ViewModels
+@model ManagementViewModel
+@{
+    Layout = "_AdminLayout";
+    var section = ViewData["AdminSection"] as string;
+    var overview = section is null;
+    var group = ManagementDatabase.AdminGroups.FirstOrDefault(item => item.Pages.Contains(section ?? ""));
+    var selected = Array.FindIndex(ManagementDatabase.AdminSections.ToArray(), item => item.Slug == section);
+    var indices = overview ? [0] : Enumerable.Range(0, Model.Panels.Count)
+        .Where(i => ManagementDatabase.AdminPageFor(ManagementDatabase.AdminSections[i].Slug) == section)
+        .OrderBy(i => i != selected).ToArray();
+    var title = section switch
+    {
+        "businesses" => "Manage businesses",
+        "approvals" => "Review business applications",
+        "customers" => "Customer management",
+        "rider-performance" => "Rider analytics",
+        "admin-accounts" => "Administrator accounts",
+        "top-products" => "Product sales",
+        "vouchers" => "Voucher management",
+        "zones" => "Zone management",
+        "platform-health" => "Platform snapshot",
+        "revenue" => "Revenue reporting",
+        "order-reconciliation" => "Order discrepancies",
+        _ => selected >= 0 ? Model.Panels[selected].Title : overview ? "Overview" : "Zone Admin overview"
+    };
+    var description = section switch
+    {
+        "rider-performance" => "Compare delivery activity for the selected period and review each rider’s performance.",
+        "zones" => "Compare businesses with sales, orders, commission and delivery speed for the selected dates. Current active businesses and all-time delivery speed are shown for context.",
+        "admin-accounts" => "Review administrator roles and manage zone assignments.",
+        _ => null
+    };
+    var addAdministrator = Model.IsSuperAdmin && section == "admin-accounts"
+        ? new AdminModalModel(Model, "create-admin", "Add administrator", "Add administrator",
+            "Enter the administrator’s login details, role and assigned zone.")
+        : null;
+    var primaryAction = Model.IsSuperAdmin && section == "zones"
+        ? new AdminModalModel(Model, "create-zone", "Add a zone", "Add zone")
+        : addAdministrator;
+    ViewData["Title"] = section is null || selected < 0 ? title : Model.Panels[selected].Title;
+    decimal Number(object? value) => value is null or DBNull ? 0 : Convert.ToDecimal(value);
+    ManagementMetric Metric(string label, int value) => new(label, value.ToString("N0"));
+}
+<div id="admin-overview">
+    <partial name="_AdminPageHeader" model="(title, description, primaryAction)" />
+</div>
+@if (group.Pages is { Length: > 1 } pages)
+{
+    <nav class="admin-tabs" aria-label="@(group.Title + " sections")">
+        @foreach (var slug in pages)
+        {
+            var isOverview = slug.Length == 0;
+            if (!ManagementDatabase.CanOpenAdminPage(slug, Model.IsSuperAdmin)) continue;
+            var tabTitle = isOverview ? "Overview" : ManagementDatabase.AdminSections.First(item => item.Slug == slug).Title;
+            var url = isOverview ? Url.Action("Dashboard", "Management", new { role = "admin" })
+                : Url.Action("AdminPage", "Management", new { section = slug });
+            <a href="@url" aria-current="@((section ?? "") == slug ? "page" : null)">@tabTitle</a>
+        }
+    </nav>
+}
+@if (Model.Notice is not null)
+{
+    <p class="admin-error" role="alert" data-admin-error data-admin-failed-dialog="@ViewData["AdminFailedDialog"]"
+       data-admin-form-values="@ViewData["AdminFormValues"]">@Model.Notice</p>
+}
+@if (TempData["AdminSuccessNotice"] is string success)
+{
+    <p class="admin-card" role="status">@success</p>
+}
+@if (section is "rider-performance" or "zones" or "revenue")
+{
+    <partial name="_AdminDateRange" model="Model" />
+}
+@if (section is null)
+{
+    <partial name="_AdminMetrics" model="Model.Metrics" />
+}
+else if (section == "businesses")
+{
+    var rows = Model.Panels[5].Rows;
+    var metrics = new[] { Metric("Total businesses", rows.Count), Metric("Active", rows.Count(row => row[4] is "Active")),
+        Metric("Pending approvals", rows.Count(row => row[4] is "Pending")),
+        Metric("Suspended", rows.Count(row => row[4] is "Suspended")), Metric("Rejected", rows.Count(row => row[4] is "Rejected")) };
+    <partial name="_AdminMetrics" model="metrics" />
+}
+else if (section == "admin-accounts")
+{
+    var rows = Model.Panels[8].Rows;
+    var metrics = new[] { Metric("Total administrators", rows.Count), Metric("Super administrators", rows.Count(row => row[2] is "Super Admin")),
+        Metric("Zone administrators", rows.Count(row => row[2] is "Zone Admin")) };
+    <partial name="_AdminMetrics" model="metrics" />
+}
+else if (section == "rider-performance")
+{
+    var metrics = new[] { Metric("Riders in the report", Model.Panels[4].Rows.Count), Metric("Completed deliveries in period", Model.AdminCompletedDeliveries),
+        Metric("Riders with completed deliveries in period", Model.AdminRidersWithDeliveries) };
+    <partial name="_AdminMetrics" model="metrics" />
+}
+@if ((overview || section == "order-reconciliation") && Model.WarningCount > 0)
+{
+    <p class="admin-warning" role="alert"><strong>@Model.WarningCount order@(Model.WarningCount == 1 ? "" : "s") to review.</strong> The recorded total or payment differs from the expected amount.
+        @if (overview)
+        {
+            <a asp-action="AdminPage" asp-route-section="order-reconciliation">Review order discrepancies</a>
+        }
+    </p>
+}
+@foreach (var index in indices)
+{
+    var panel = Model.Panels[index];
+    if (index == 12 || (section == "zones" && index == 11)) continue;
+    if (index == 4 && section == "rider-performance")
+    {
+        var riders = Model.Panels[12].Rows.Select(row => new AdminChartRow($"#{row[0]} {row[1]}", Number(row[2]))).ToArray();
+        <partial name="_AdminChart" model='new AdminChartModel("Top riders in the selected period", "Completed deliveries", riders)' />
+    }
+    if (index == 2)
+    {
+        var days = Model.AdminRevenueDays;
+        var totals = new[]
+        {
+            new ManagementMetric("Total commission", $"EGP {days.Sum(day => day.Commission):N2}"),
+            new ManagementMetric("Gross sales", $"EGP {days.Sum(day => day.GrossSales):N2}"),
+            new ManagementMetric("Delivery fees", $"EGP {days.Sum(day => day.DeliveryFees):N2}"),
+            Metric("Suborders", days.Sum(day => day.Suborders))
+        };
+        var dailyCommission = days.Select(day => new AdminChartRow(day.Day.ToString("d MMM yyyy"), day.Commission)).ToArray();
+        var dailyRows = days.Select(day => new object?[] { day.Day.Date, day.Suborders, day.GrossSales, day.DeliveryFees, day.Commission }).ToArray();
+        var dailyPanel = new ManagementPanel("Daily breakdown", ["Date", "Suborders", "Gross sales", "Delivery fees", "Commission"], dailyRows);
+        <partial name="_AdminMetrics" model="totals" />
+        <partial name="_AdminChart" model='new AdminChartModel("Daily commission", "Commission per day", dailyCommission, Currency: true)' />
+        <partial name="_AdminDataTable" model="new AdminTableModel(Model, Model.Panels.Count, Report: dailyPanel)" />
+    }
+    if (index == 3 && section == "zones")
+    {
+        var timedZones = panel.Rows.Where(row => row[5] is decimal).ToArray();
+        if (Model.IsSuperAdmin && panel.Rows.Count > 1)
+        {
+            var mostOrders = panel.Rows.Max(row => Number(row[2]));
+            var mostCommission = panel.Rows.Max(row => Number(row[3]));
+            var highlights = new List<ManagementMetric>();
+            if (mostOrders > 0)
+                highlights.Add(new($"Most orders · {mostOrders:N0}",
+                    string.Join(", ", panel.Rows.Where(row => Number(row[2]) == mostOrders).Select(row => row[0]))));
+            if (mostCommission > 0)
+                highlights.Add(new($"Most commission · EGP {mostCommission:N2}",
+                    string.Join(", ", panel.Rows.Where(row => Number(row[3]) == mostCommission).Select(row => row[0]))));
+            if (timedZones.Length > 1)
+            {
+                var fastest = timedZones.Min(row => Number(row[5]));
+                var slowest = timedZones.Max(row => Number(row[5]));
+                highlights.Add(new($"Fastest in period · {fastest:0.##} min",
+                    string.Join(", ", timedZones.Where(row => Number(row[5]) == fastest).Select(row => row[0]))));
+                highlights.Add(new($"Slowest in period · {slowest:0.##} min",
+                    string.Join(", ", timedZones.Where(row => Number(row[5]) == slowest).Select(row => row[0]))));
+            }
+            if (highlights.Count > 0)
+            {
+                <partial name="_AdminMetrics" model="highlights" />
+            }
+        }
+        <partial name="_AdminChart" model='new AdminChartModel("Zone orders", "Orders in selected period", panel.Rows.Select(row => new AdminChartRow($"{row[0]}", Number(row[2]))).ToArray())' />
+    }
+    if (index == 13)
+    {
+        var products = panel.Rows.Take(10).Select(row => new AdminChartRow($"{row[0]} · {row[1]}", Number(row[2]))).ToArray();
+        <partial name="_AdminChart" model='new AdminChartModel("Best-selling products", "Units sold · Top 10", products)' />
+    }
+    var showTitle = index == 2 || index != selected || group.Pages is not { Length: > 1 };
+    <partial name="_AdminDataTable" model="new AdminTableModel(Model, index, showTitle)" />
+}
+@if (overview && Model.AdminLowFeedback is { } lowFeedback)
+{
+    <partial name="_AdminDataTable" model="new AdminTableModel(Model, Model.Panels.Count, Report: lowFeedback)" />
+}

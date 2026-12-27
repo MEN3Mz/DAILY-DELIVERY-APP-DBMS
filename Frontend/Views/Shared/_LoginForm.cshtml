@@ -1,0 +1,54 @@
+@model Frontend.ViewModels.LoginViewModel
+@{
+    var isAdminLogin = ViewData["AdminLogin"] is true;
+    var loginPath = isAdminLogin ? "~/admin/login" : "~/login";
+}
+<h1 id="login-title">Welcome back.</h1>
+<p class="account-description">@(isAdminLogin ? "Log in to your Daily admin account." : "Sign in to continue to Daily.")</p>
+<form method="post" action="@Url.Content(loginPath)" asp-antiforgery="true">
+    @if (Model.BlacklistReason is { } reason)
+    {
+        <div class="account-errors" role="alert">
+            <strong>Your account is blacklisted.</strong>
+            @if (!string.IsNullOrWhiteSpace(reason))
+            {
+                <p>Reason: @reason</p>
+            }
+        </div>
+    }
+    @if (ViewData["Registration"] is not true)
+    {
+        <div asp-validation-summary="All" class="account-errors" role="alert"></div>
+    }
+    @if (Model.Notice is not null)
+    {
+        <p class="account-feedback" role="status">@Model.Notice</p>
+    }
+    @if (!isAdminLogin)
+    {
+        <fieldset class="account-type">
+            <legend>Account type</legend>
+            <div class="account-options">
+                @foreach (var (role, label) in new[] { ("customer", "Customer"), ("partner", "Partner"), ("rider", "Rider") })
+                {
+                    <label class="account-option">
+                        <input type="radio" name="Credentials.AccountType" value="@role" checked="@(role == Model.Credentials.AccountType)" required>
+                        <span>@label</span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+    }
+    <div><label asp-for="Credentials.Username">Username</label><input asp-for="Credentials.Username" autocomplete="username" placeholder="Enter your username" maxlength="30" required></div>
+    <div><label asp-for="Credentials.Password">Password</label><input asp-for="Credentials.Password" autocomplete="current-password" placeholder="Enter your password" maxlength="30" required></div>
+    <button class="button button-primary" type="submit">Login</button>
+</form>
+@if (isAdminLogin)
+{
+    <p class="account-switch"><a href="~/login">Back to login</a></p>
+}
+else
+{
+    <p class="account-switch">New to Daily? <a href="~/register" data-account-switch="register">Create an account</a></p>
+    <p class="account-switch admin-switch"><a href="~/admin/login">Admin sign in</a></p>
+}

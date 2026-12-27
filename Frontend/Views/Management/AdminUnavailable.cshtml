@@ -1,0 +1,10 @@
+@model Frontend.ViewModels.ManagementViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Admin workspace unavailable";
+}
+<partial name="_AdminPageHeader" model='("Admin workspace unavailable", (string?)"The database could not load this page.", (Frontend.ViewModels.AdminModalModel?)null)' />
+<div class="admin-card">
+    <partial name="_AdminEmptyState" model='("Try again in a moment", (string?)null)' />
+    <a class="admin-button admin-secondary" href="@Context.Request.Path@Context.Request.QueryString">Retry</a>
+</div>

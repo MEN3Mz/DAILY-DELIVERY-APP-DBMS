@@ -1,0 +1,249 @@
+@using Frontend.ViewModels
+@model Frontend.ViewModels.CustomerCheckoutViewModel
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@(Model.OrderId is null ? "Checkout" : "Order confirmed") · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+    <link rel="stylesheet" href="~/css/checkout-review.css" asp-append-version="true">
+    <script src="~/js/checkout-vouchers.js" asp-append-version="true" defer></script>
+    <script src="~/js/cart-quantity.js" asp-append-version="true" defer></script>
+</head>
+<body class="customer-page">
+    <partial name="_CustomerHeader" model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.Address, Model.CartQuantity)" />
+    <main>
+    <page-container class="cart-page checkout-page">
+        @if (Model.OrderId is int orderId)
+        {
+            <section class="cart-summary checkout-confirmation" aria-labelledby="order-confirmation-title">
+                <div class="checkout-confirmation-header">
+                    <span class="confirmation-check" aria-hidden="true">✓</span>
+                    <h1 id="order-confirmation-title">Order placed successfully!</h1>
+                    <p>Order #@orderId</p>
+                </div>
+                @if (Model.Receipt is { } receipt)
+                {
+                    @foreach (var part in receipt.Parts)
+                    {
+                        <section class="confirmation-suborder">
+                            <div class="business-identity">
+                                <partial name="_BusinessLogo" model="part.Business" />
+                                <div><h2>@part.Business</h2><p>Suborder #@part.Id</p></div>
+                            </div>
+                            <dl>
+                                <div><dt>Items subtotal</dt><dd>EGP @part.Subtotal.ToString("0.00")</dd></div>
+                                <div><dt>Delivery fee</dt><dd>EGP @part.Fee.ToString("0.00")</dd></div>
+                                <div><dt>Suborder total</dt><dd>EGP @((part.Subtotal + part.Fee).ToString("0.00"))</dd></div>
+                            </dl>
+                        </section>
+                    }
+                    <dl class="confirmation-totals">
+                        @if (receipt.Discount > 0)
+                        {
+                            <div class="confirmation-savings"><dt>Voucher savings</dt><dd>−EGP @receipt.Discount.ToString("0.00")</dd></div>
+                        }
+                        <div><dt><strong>Order total</strong></dt><dd><strong>EGP @receipt.Total.ToString("0.00")</strong></dd></div>
+                    </dl>
+                }
+                <div class="confirmation-actions">
+                    <a class="button button-primary" asp-controller="CustomerPortal" asp-action="Track" asp-route-orderId="@orderId">Track my order</a>
+                    <a class="button market-toggle" asp-controller="Customer" asp-action="Home">Continue shopping</a>
+                </div>
+            </section>
+        }
+        else
+        {
+            <a class="button market-back-button" asp-controller="Customer" asp-action="Cart">← Back to cart</a>
+            <h1>Checkout</h1>
+            <p class="checkout-intro">Review your order and complete your payment.</p>
+            @if (Frontend.ViewModels.CustomerNotices.ShouldDisplay(Model.Notice))
+            {
+                <p class="cart-notice" role="status">@Model.Notice</p>
+            }
+            @if (Model.Items.Count == 0)
+            {
+                <p class="market-empty">Your cart is empty.</p>
+            }
+            else
+            {
+                <div class="cart-layout checkout-review-layout">
+                    <div class="cart-groups">
+                        <section class="cart-business checkout-address" aria-labelledby="checkout-address-title">
+                            <h2 id="checkout-address-title">Delivery address</h2>
+                            <div class="checkout-address-row">
+                                <span class="account-icon-tile"><span class="local-icon icon-pin" aria-hidden="true"></span></span>
+                                <div class="checkout-address-details">
+                                    <strong>@(Model.Address ?? "Choose a delivery address")</strong>
+                                    @if (Model.Address is not null && !string.IsNullOrWhiteSpace(Model.DeliveryZone))
+                                    {
+                                        <p>@Model.DeliveryZone</p>
+                                    }
+                                </div>
+                            </div>
+                        </section>
+                        @foreach (var group in Model.Items.GroupBy(item => (item.BusinessId, item.BusinessName)))
+                        {
+                            <section class="cart-business" aria-labelledby="checkout-business-@group.Key.BusinessId">
+                                <h2 id="checkout-business-@group.Key.BusinessId">
+                                    <partial name="_BusinessLogo" model="group.Key.BusinessName" />
+                                    @group.Key.BusinessName
+                                </h2>
+                                <ul class="cart-items checkout-items">
+                                    @foreach (var item in group)
+                                    {
+                                        <li>
+                                            <partial name="_BusinessImage" model='new BusinessImageModel(CustomerImages.Product(item.ProductName), "checkout-item-photo", item.IsPharmacy ? "cross" : "utensils")' />
+                                            <div class="checkout-item-details">
+                                                <h3>@item.ProductName</h3>
+                                                <p>EGP @item.UnitPrice.ToString("0.00") each</p>
+                                                <partial name="_CartItemNote" model="new CustomerCartNoteViewModel(item, ReturnToCheckout: true, VoucherId: Model.VoucherId)" />
+                                                @if (!item.IsAvailable)
+                                                {
+                                                    <p class="cart-unavailable">Currently unavailable</p>
+                                                }
+                                            </div>
+                                            <strong class="checkout-item-total">EGP @item.LineTotal.ToString("0.00")</strong>
+                                            <partial name="_CartQuantity"
+                                                     model="new Frontend.ViewModels.CustomerCartQuantityViewModel(item.ProductId, item.ProductName, item.Quantity, item.IsAvailable, ReturnToCheckout: true, VoucherId: Model.VoucherId)" />
+                                        </li>
+                                    }
+                                </ul>
+                                <dl class="checkout-business-totals">
+                                    <div>
+                                        <dt>Items subtotal</dt>
+                                        <dd>EGP @group.Sum(item => item.LineTotal).ToString("0.00")</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Delivery fee</dt>
+                                        <dd>EGP @Model.DeliveryFeePerBusiness.ToString("0.00")</dd>
+                                    </div>
+                                    <div>
+                                        <dt><strong>Suborder total</strong></dt>
+                                        <dd><strong>EGP @((group.Sum(item => item.LineTotal) + Model.DeliveryFeePerBusiness).ToString("0.00"))</strong></dd>
+                                    </div>
+                                </dl>
+                            </section>
+                        }
+                        <section class="cart-business" aria-labelledby="checkout-payment-title">
+                            <h2 id="checkout-payment-title">Payment method</h2>
+                        @if (Model.CanCheckout)
+                        {
+                            <form method="post" asp-controller="Customer" asp-action="PlaceOrder" asp-antiforgery="true" id="checkout-payment" class="checkout-payment-form">
+                                <input type="hidden" name="voucherId" value="@Model.VoucherId">
+                                <input type="hidden" name="reviewToken" value="@Model.ReviewToken">
+                                <fieldset>
+                                    <legend class="market-sr-only">Payment method</legend>
+                                    <label>
+                                        <input type="radio" name="paymentMethod" value="Cash" checked="@(Model.PaymentMethod == "Cash")" required>
+                                        <span class="local-icon icon-banknote" aria-hidden="true"></span>
+                                        <span><strong>Cash on delivery</strong><span class="checkout-option-note">Pay when your order arrives</span></span>
+                                    </label>
+                                    <label>
+                                        <input type="radio" name="paymentMethod" value="Card" checked="@(Model.PaymentMethod == "Card")" required>
+                                        <span class="local-icon icon-payment-card" aria-hidden="true"></span>
+                                        <span><strong>Credit / Debit card</strong><span class="checkout-option-note">@(Model.Cards.Count == 0 ? "No saved cards" : "Pay using a saved card")</span></span>
+                                    </label>
+                                    <div class="checkout-card-field" role="group" aria-label="Your saved cards">
+                                        <p>Your saved cards</p>
+                                        @foreach (var card in Model.Cards)
+                                        {
+                                            <label class="checkout-saved-card">
+                                                <span class="checkout-saved-card-icon"><span class="local-icon icon-payment-card" aria-hidden="true"></span></span>
+                                                <span><strong>•••• •••• •••• @card.LastFour</strong><span class="checkout-option-note">@card.HolderName</span></span>
+                                                <input type="radio" name="cardId" value="@card.Id" checked="@(Model.CardId == card.Id)">
+                                            </label>
+                                        }
+                                        @if (Model.Cards.Count == 0)
+                                        {
+                                            <p>No saved cards are available.</p>
+                                        }
+                                        <button type="button" class="checkout-text-action checkout-add-card" command="show-modal"
+                                                commandfor="checkout-add-card-dialog" aria-haspopup="dialog">+ Add a new card</button>
+                                    </div>
+                                    <label>
+                                        <input type="radio" name="paymentMethod" value="Wallet" checked="@(Model.PaymentMethod == "Wallet")"
+                                               disabled="@(Model.WalletBalance < Model.Total)" required>
+                                        <span class="local-icon icon-wallet" aria-hidden="true"></span>
+                                        <span><strong>Daily wallet</strong><span class="checkout-option-note">EGP @Model.WalletBalance.ToString("0.00") available</span></span>
+                                    </label>
+                                </fieldset>
+                            </form>
+                            <dialog class="action-dialog" id="checkout-add-card-dialog" aria-labelledby="checkout-add-card-title">
+                                <h2 id="checkout-add-card-title">Add a new card</h2>
+                                <form method="post" asp-controller="CustomerAddress" asp-action="SaveCard" class="management-fields">
+                                    <input type="hidden" name="fromCheckout" value="true">
+                                    <input type="hidden" name="voucherId" value="@Model.VoucherId">
+                                    <label>Card number<input name="number" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" autocomplete="cc-number" required></label>
+                                    <label>Cardholder name<input name="holder" maxlength="100" autocomplete="cc-name" required></label>
+                                    <label>Expiration date<input name="expiration" type="date" required></label>
+                                    <div class="card-action-line">
+                                        <button type="button" class="market-toggle" command="close" commandfor="checkout-add-card-dialog">Cancel</button>
+                                        <button type="submit" class="button button-primary">Save card</button>
+                                    </div>
+                                </form>
+                            </dialog>
+                        }
+                        else
+                        {
+                            <p class="checkout-unavailable">
+                                @(Model.Address is null
+                                    ? "An active delivery address is required to place an order."
+                                    : "Remove unavailable items from your cart before placing an order.")
+                            </p>
+                        }
+                        </section>
+                    </div>
+                    <div class="checkout-review-sidebar">
+                        <section class="cart-summary checkout-voucher-card" aria-labelledby="checkout-voucher-title">
+                            <partial name="_CheckoutVouchers" model="Model" />
+                        </section>
+                        <section class="cart-summary" aria-labelledby="checkout-summary-title">
+                            <h2 id="checkout-summary-title">Order summary</h2>
+                            <dl>
+                                <div>
+                                    <dt>Subtotal</dt>
+                                    <dd>EGP @Model.Subtotal.ToString("0.00")</dd>
+                                </div>
+                                <div>
+                                    <dt>Delivery fees <span class="checkout-fee-note">One fee per business</span></dt>
+                                    <dd>EGP @Model.DeliveryFees.ToString("0.00")</dd>
+                                </div>
+                                <div>
+                                    <dt>Voucher discount</dt>
+                                    <dd>@(Model.VoucherId is null ? "—" : $"−EGP {Model.VoucherDiscount:0.00}")</dd>
+                                </div>
+                                <div class="checkout-grand-total">
+                                    <dt><strong>Total</strong></dt>
+                                    <dd>
+                                        @if (Model.VoucherDiscount > 0)
+                                        {
+                                            <del>EGP @((Model.Subtotal + Model.DeliveryFees).ToString("0.00"))</del>
+                                        }
+                                        <strong>EGP @Model.Total.ToString("0.00")</strong>
+                                    </dd>
+                                </div>
+                            </dl>
+                            @if (Model.CanCheckout)
+                            {
+                                <p class="checkout-quantity-hint" data-quantity-checkout-hint role="status" hidden>
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <path d="M10.3 4.9 2.7 18a1.5 1.5 0 0 0 1.3 2.2h16a1.5 1.5 0 0 0 1.3-2.2L13.7 4.9a2 2 0 0 0-3.4 0Z"/>
+                                        <path d="M12 9v4m0 3h.01"/>
+                                    </svg>
+                                    <span>Saving your quantity changes…</span>
+                                </p>
+                                <button type="submit" form="checkout-payment" class="button button-primary cart-checkout-link" data-checkout-submit>Place order · EGP @Model.Total.ToString("0.00")</button>
+                            }
+                        </section>
+                    </div>
+                </div>
+            }
+        }
+    </page-container>
+    </main>
+</body>
+</html>

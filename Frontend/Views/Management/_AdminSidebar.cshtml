@@ -1,0 +1,27 @@
+@using Frontend.Data
+@model Frontend.ViewModels.ManagementViewModel
+@{
+    var section = ViewData["AdminSection"] as string ?? "";
+}
+<aside class="admin-sidebar">
+    <partial name="_Brand" model='"/admin"' />
+    <div class="admin-identity">
+        <partial name="_AdminAvatar" model="Model.Name" />
+        <div><strong>@Model.Name</strong><small>@Model.Subtitle</small></div>
+    </div>
+    <nav aria-label="Workspace navigation">
+        @foreach (var group in ManagementDatabase.AdminGroups)
+        {
+            var slug = group.Pages[0];
+            if (!ManagementDatabase.CanOpenAdminPage(slug, Model.IsSuperAdmin)) { continue; }
+            var url = slug.Length == 0 ? Url.Action("Dashboard", "Management", new { role = "admin" })
+                : Url.Action("AdminPage", "Management", new { section = slug });
+            <a href="@url" aria-current="@(group.Pages.Contains(section) ? "location" : null)">
+                <span class="local-icon icon-@group.Icon" aria-hidden="true"></span> @group.Title
+            </a>
+        }
+    </nav>
+    <form method="post" asp-controller="Management" asp-action="Logout" asp-route-role="admin">
+        <button type="submit" class="admin-logout"><span class="local-icon icon-logout" aria-hidden="true"></span> Log out</button>
+    </form>
+</aside>

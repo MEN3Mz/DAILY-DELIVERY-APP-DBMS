@@ -1,0 +1,105 @@
+.rider-dashboard .management-layout { max-width: 1180px; grid-template-columns: 200px minmax(0, 1fr); }
+.rider-dashboard .management-sidebar {
+    align-self: start;
+    height: auto;
+    top: 12px;
+    margin: 12px 0 0 12px;
+    padding: 16px;
+    border: 0;
+    border-radius: 12px;
+    gap: 16px;
+}
+.rider-dashboard .management-sidebar .local-brand { font-size: 1rem; }
+.rider-dashboard .workspace-identity { padding-top: 12px; border-top: 1px solid var(--border-dark); font-size: .875rem; }
+.rider-dashboard .management-avatar { margin-bottom: 6px; background: var(--surface-olive); color: var(--text-light); }
+.rider-dashboard .management-sidebar nav a { display: flex; align-items: center; gap: 8px; font-size: .875rem; }
+.rider-dashboard .management-sidebar > form { border-top: 1px solid var(--border-dark); padding-top: 8px; }
+.rider-dashboard .management-sidebar > form .button { background: transparent; color: #ffb5a5; }
+.rider-dashboard .management-main { padding: 20px; }
+.rider-dashboard .management-intro { margin-bottom: 12px; }
+.rider-dashboard .management-intro h1 { font-size: 1.5rem; }
+.rider-dashboard .management-intro p { font-size: .875rem; }
+.rider-workspace { padding: 14px; margin-bottom: 14px; border-radius: 14px; background: var(--surface-olive); }
+.rider-workspace-intro { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.rider-workspace-intro h2 { color: var(--text-light); font-size: 1.25rem; }
+.rider-workspace-intro p { color: var(--text-light); font-size: .8125rem; }
+.rider-workspace-intro .rider-workspace-label { color: #c9dbac; text-transform: uppercase; font-weight: 800; font-size: .6875rem; }
+.rider-workspace-intro svg { width: clamp(60px, 18vw, 132px); height: auto; flex: none; }
+.rider-workspace .rider-availability {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    justify-items: start;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--surface-dark);
+}
+.rider-workspace .rider-availability p { color: var(--text-muted); font-size: .8125rem; }
+.rider-workspace .rider-availability-error { grid-column: 1 / -1; color: #ffbcaf; }
+.rider-workspace .rider-availability-toggle { padding: 4px; background: none; border-color: transparent; }
+.rider-workspace .rider-availability-track { width: 36px; height: 20px; }
+.rider-workspace .rider-availability-track::before { width: 16px; height: 16px; }
+.rider-workspace .rider-availability-toggle[aria-checked=true] .rider-availability-track { background: var(--primary); }
+.rider-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.rider-overview-panels { gap: 14px; align-items: start; }
+.rider-overview-panels .management-card { padding: 16px; border-radius: 12px; }
+.rider-overview-panels > :is(.management-rating-card, .management-card:has(.rider-earnings-preview)) {
+    align-self: stretch;
+}
+.rider-overview-panels .management-rating-card h2 { font-size: 1.25rem; }
+.rider-overview-panels .management-rating-summary { font-size: 1rem; }
+.rider-overview-panels .management-rating-summary strong { font-size: 1.125rem; }
+.rider-overview-panels .management-rating-card .management-chart label { font-size: 1rem; }
+.rider-rating-stars { color: #a4510b; letter-spacing: .06em; white-space: nowrap; }
+.management-rating-card .management-chart label { grid-template-columns: 6rem minmax(0, 1fr) auto; }
+.rider-panel-heading, .rider-performance-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.rider-panel-heading h2, .rider-performance-heading h2 { font-size: 1.0625rem; }
+.rider-performance-heading { align-items: end; flex-wrap: wrap; margin-bottom: 12px; }
+.rider-performance-heading h2 { color: var(--text-light); }
+.rider-performance-heading .rider-period { margin: 0; }
+.rider-dashboard .management-period label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+.rider-performance .management-metrics { margin: 0; gap: 10px; }
+.rider-performance .management-metric p { color: var(--text-secondary); font-size: .8125rem; }
+.rider-performance .management-metric strong { font-size: 1.25rem; }
+.rider-deliveries-empty { display: grid; justify-items: center; gap: 6px; padding: 18px 8px; text-align: center; }
+.rider-deliveries-empty .local-icon { width: 32px; height: 32px; color: #5c7b53; margin-bottom: 4px; }
+.rider-deliveries-empty p, .rider-earnings-preview p { color: var(--text-secondary); font-size: .875rem; }
+.rider-earnings-preview strong { display: block; margin-block: 8px; font-size: 1.25rem; }
+.rider-earnings-chart { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; font-size: .75rem; color: var(--text-secondary); }
+.rider-earnings-scale { display: flex; flex-direction: column; justify-content: space-between; }
+.rider-earnings-plot { display: flex; justify-content: center; align-items: end; height: 80px; border-block: 1px dashed var(--border-light); }
+.rider-earnings-bar { width: 42px; background: var(--primary); border-radius: 5px 5px 0 0; }
+.rider-earnings-chart > :last-child { grid-column: 2; text-align: center; }
+.rider-history-preview .management-status { width: 100%; }
+@media (max-width: 45rem) {
+    .rider-dashboard .management-layout { display: block; }
+    .rider-dashboard .management-sidebar { position: static; margin: 12px; }
+    .rider-dashboard .management-main { padding: 12px; }
+}
+
+.icon-profile-user { --icon: url("../icons/profile-user.svg"); }
+.rider-account-card { max-width: 38rem; }
+.rider-account-card dl, .rider-account-card dd, .rider-account-card ul { margin: 0; }
+.rider-account-card ul { padding: 0; list-style: none; }
+.rider-account-card dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 8px;
+    padding-block: 12px;
+    border-top: 1px solid var(--border-light);
+}
+.rider-account-card dt { color: var(--text-secondary); }
+.rider-account-card dd { font-weight: 700; overflow-wrap: anywhere; }
+.rider-account-card a { color: var(--text-dark); }
+
+.rider-password-card { margin-top: 16px; }
+.rider-password-card .management-fields { max-width: none; padding: 0; }
+.rider-password-card .management-fields .button { justify-self: end; margin-top: 4px; }
+.rider-password-notice { color: var(--success-text); }
+.rider-password-notice.is-error { color: var(--danger-text); }

@@ -1,0 +1,111 @@
+@using Frontend.ViewModels
+@model CustomerBusinessViewModel
+@{
+    var cartNotice = TempData["CartNotice"] as string;
+    var cartProductId = TempData["CartProductId"] as int?;
+    var cartAdded = TempData["CartAdded"] is true;
+    var groups = Model.Products.GroupBy(product => product.Category).ToArray();
+    var menuTitle = Model.Type == "Pharmacy" ? "Products" : "Menu";
+    var imageIcon = Model.Type == "Pharmacy" ? "cross" : "utensils";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@Model.Name · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+    <link rel="stylesheet" href="~/css/business-menu.css" asp-append-version="true">
+    <script src="~/js/product-quantity.js" asp-append-version="true" defer></script>
+</head>
+<body class="customer-page business-menu-page" data-market-pattern="@(Model.Type == "Pharmacy" ? "pharmacies" : "restaurants")">
+    <partial name="_CustomerHeader" model="new CustomerHeaderViewModel(Model.Address, Model.CartQuantity)" />
+    <main>
+        <page-container class="business-page">
+            <header class="business-heading">
+                <partial name="_BusinessImage" model='new BusinessImageModel(CustomerImages.Cover(Model.Name, Model.Type, Model.FoodCategory), "business-cover", imageIcon)' />
+                <a class="button market-back-button" asp-action="Home" asp-fragment="@(Model.Type == "Pharmacy" ? "pharmacies" : "restaurants")">← Back to @(Model.Type == "Pharmacy" ? "pharmacies" : "restaurants")</a>
+                <div class="business-header-body">
+                    <div class="business-title-row">
+                        <div class="business-identity">
+                            <partial name="_BusinessLogo" model="Model.Name" />
+                            <div>
+                                <h1>@Model.Name</h1>
+                                <p>@(Model.Cuisine ?? Model.Type) · @Model.Zone</p>
+                            </div>
+                        </div>
+                        <partial name="_FavoriteButton" model='new FavoriteButtonModel(Model.Id, Model.Name, Model.IsFavorite, FromBusiness: true)' />
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Description))
+                    {
+                        <p class="business-description">@Model.Description</p>
+                    }
+                    <ul class="business-header-meta">
+                        <li><span class="local-icon icon-star" aria-hidden="true"></span> @(Model.Rating is decimal rating ? rating.ToString("0.0") : "No ratings yet")</li>
+                        <li><span class="business-status @(Model.IsOpen ? "is-open" : "")">@(Model.IsOpen ? "Open now" : "Closed")</span></li>
+                        <li><span class="local-icon icon-clock" aria-hidden="true"></span> @Model.DeliveryMinutes min</li>
+                        @if (Model.DeliveryFee is decimal fee)
+                        {
+                            <li><span class="local-icon icon-truck" aria-hidden="true"></span> EGP @fee.ToString("0.00") delivery</li>
+                        }
+                        <li>@(Model.Opening == Model.Closing ? "Open 24 hours" : $"Hours {TimeOnly.FromTimeSpan(Model.Opening):HH:mm} – {TimeOnly.FromTimeSpan(Model.Closing):HH:mm}")</li>
+                    </ul>
+                </div>
+            </header>
+            @if (TempData["BusinessNotice"] is string businessNotice)
+            {
+                <p class="cart-notice" role="status">@businessNotice</p>
+            }
+            @if (Model.Address is null)
+            {
+                <p class="market-notice">Choose a delivery address to add items to your cart.</p>
+            }
+            <div class="restaurant-menu-layout">
+                <nav class="menu-categories" aria-label="Menu categories">
+                    <h2>Categories</h2>
+                    <a href="#menu-items" data-menu-category="" aria-current="true">All Items</a>
+                    @for (var index = 0; index < groups.Length; index++)
+                    {
+                        <a href="#menu-category-@index" data-menu-category="@index">@groups[index].Key</a>
+                    }
+                </nav>
+                <section class="menu-items" id="menu-items" aria-labelledby="menu-title">
+                    <div class="business-menu-heading">
+                        <h2 id="menu-title">@menuTitle</h2>
+                        <div class="menu-filter-actions">
+                            <label class="market-favourites-switch favorite-filter">
+                                <input type="checkbox" role="switch" data-product-favourites>
+                                <partial name="_FavoriteHeart" />
+                                <span>Favourites</span>
+                            </label>
+                            <partial name="_RecommendedToggle" />
+                        </div>
+                    </div>
+                    <label class="menu-search">
+                        <span class="local-icon icon-search" aria-hidden="true"></span>
+                        <span class="market-sr-only">Search this menu</span>
+                        <input type="search" data-menu-search placeholder="Search this menu..." maxlength="100">
+                    </label>
+                    <p class="market-empty" data-menu-empty hidden="@(groups.Length > 0)">@(groups.Length == 0 ? "No products are available right now." : "No products match your selection.")</p>
+                    @for (var index = 0; index < groups.Length; index++)
+                    {
+                        var group = groups[index];
+                        <section class="business-products" id="menu-category-@index" data-menu-group="@index">
+                            <h3>@group.Key</h3>
+                            <ul class="menu-product-grid">
+                                @foreach (var product in group)
+                                {
+                                    <partial name="_MenuProduct" model='(Model.Id, product, imageIcon, Model.Address is not null, cartProductId == product.Id ? cartNotice : null, cartAdded)' />
+                                }
+                            </ul>
+                        </section>
+                    }
+                </section>
+                <partial name="_MenuCartSummary" model="(Model.Cart, Model.Id)" />
+            </div>
+        </page-container>
+    </main>
+</body>
+</html>

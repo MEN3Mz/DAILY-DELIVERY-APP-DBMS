@@ -1,0 +1,45 @@
+@using Frontend.ViewModels
+@model CustomerCartNoteViewModel
+@{
+    var item = Model.Item;
+    var dialogId = $"cart-note-{item.ProductId}";
+}
+@if (!string.IsNullOrWhiteSpace(item.Notes))
+{
+    <p>Note: @item.Notes</p>
+}
+<button type="button" class="cart-note-trigger" command="show-modal" commandfor="@dialogId">
+    @(string.IsNullOrWhiteSpace(item.Notes) ? "Add note" : "Edit note")
+</button>
+<dialog class="action-dialog cart-note-dialog" id="@dialogId" aria-labelledby="@($"{dialogId}-title")"
+        data-checkout-cart-action="@(Model.ReturnToCheckout ? "true" : null)">
+    <header class="cart-note-dialog-header">
+        <h2 id="@($"{dialogId}-title")">Special instructions</h2>
+        <button type="button" class="market-toggle" command="close" commandfor="@dialogId" aria-label="Close special instructions">×</button>
+    </header>
+    <div class="cart-note-product">
+        <partial name="_BusinessImage" model='new BusinessImageModel(CustomerImages.Product(item.ProductName), "cart-product-photo", item.IsPharmacy ? "cross" : "utensils")' />
+        <div><strong>@item.ProductName</strong><p>@item.BusinessName</p></div>
+    </div>
+    <form method="post" asp-controller="Customer" asp-action="SaveCartNote" class="management-fields">
+        <input type="hidden" name="productId" value="@item.ProductId">
+        @if (Model.ReturnToBusinessId is int businessId)
+        {
+            <input type="hidden" name="returnToBusinessId" value="@businessId">
+            <p class="daily-form-warning" role="alert" data-menu-note-error hidden></p>
+        }
+        @if (Model.ReturnToCheckout)
+        {
+            <input type="hidden" name="returnToCheckout" value="true">
+            <input type="hidden" name="voucherId" value="@Model.VoucherId">
+        }
+        <label>Instructions (optional)
+            <textarea name="notes" rows="4" maxlength="255" placeholder="e.g. Please pack the sauce separately">@item.Notes</textarea>
+        </label>
+        <p>Share any requests about how this item should be prepared.</p>
+        <div class="card-action-line">
+            <button type="button" class="market-toggle" command="close" commandfor="@dialogId">Cancel</button>
+            <button type="submit" class="button button-primary">Save instructions</button>
+        </div>
+    </form>
+</dialog>

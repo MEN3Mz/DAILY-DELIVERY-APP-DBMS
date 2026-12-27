@@ -1,0 +1,38 @@
+@using Frontend.ViewModels
+@model ManagementViewModel
+@{
+    var section = ViewData["AdminSection"] as string;
+    var route = section is null ? Url.Action("Dashboard", "Management", new { role = "admin" }) : Url.Action("AdminPage", "Management", new { section });
+}
+<form method="get" action="@route" class="admin-report-controls" data-admin-dates>
+    <div class="admin-period-fields" role="group" aria-label="Reporting period">
+        <span>Reporting period</span>
+        <label>From <input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></label>
+        <label>To <input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></label>
+    </div>
+    @if (Model.RevenueFilter is { } filter)
+    {
+        <div class="admin-revenue-filters" role="group" aria-label="Revenue filters">
+            @if (Model.IsSuperAdmin)
+            {
+            <label>Zone
+                <select name="zoneId">
+                    <option value="">All zones</option>
+                    @foreach (var zone in Model.Zones)
+                    {
+                        <option value="@zone.Id" selected="@(zone.Id == filter.ZoneId)">@zone.Name</option>
+                    }
+                </select>
+            </label>
+            }
+            <label>Business type
+                <select name="businessType">
+                    <option value="">All types</option>
+                    <option value="Restaurant" selected="@(filter.BusinessType == "Restaurant")">Restaurant</option>
+                    <option value="Pharmacy" selected="@(filter.BusinessType == "Pharmacy")">Pharmacy</option>
+                </select>
+            </label>
+        </div>
+    }
+    <noscript><button class="admin-button admin-primary" type="submit">Apply filters</button></noscript>
+</form>

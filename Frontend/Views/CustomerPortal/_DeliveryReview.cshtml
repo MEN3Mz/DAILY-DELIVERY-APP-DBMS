@@ -1,0 +1,63 @@
+@model (int OrderId, Frontend.ViewModels.CustomerPortalDelivery Delivery, bool Inline)
+@{
+    var part = Model.Delivery;
+    var canRateRider = part.Rider is not null && part.RiderRating is null;
+}
+<div class="delivery-review">
+    @if (Model.Inline)
+    {
+        <h3>@part.Business</h3>
+    }
+    <ol class="review-steps" aria-label="Review steps">
+        <li aria-current="@(!part.HasFeedback ? "step" : null)">1. Order</li>
+        <li aria-current="@(part.HasFeedback && canRateRider ? "step" : null)">2. Rider</li>
+    </ol>
+    @if (!part.HasFeedback)
+    {
+        <form class="review-form" method="post" asp-action="OrderAction" asp-route-id="@Model.OrderId">
+            <input type="hidden" name="actionType" value="Feedback">
+            <input type="hidden" name="suborderId" value="@part.Id">
+            @if (ViewData["FromTracking"] is true)
+            {
+                <input type="hidden" name="fromTracking" value="true">
+            }
+            @if (Model.Inline)
+            {
+                <input type="hidden" name="review" value="true">
+            }
+            <partial name="_ReviewStars" model='($"order-stars-{part.Id}", "Rate your order")' />
+            <label>Headline <input name="headline" maxlength="100" required></label>
+            <label>Comments (optional) <textarea name="description" maxlength="500" rows="3"></textarea></label>
+            <button type="submit" class="button button-primary">@(canRateRider ? "Save and continue" : "Submit review")</button>
+        </form>
+    }
+    else if (canRateRider)
+    {
+        <form class="review-form" method="post" asp-action="OrderAction" asp-route-id="@Model.OrderId">
+            <input type="hidden" name="actionType" value="Rider">
+            <input type="hidden" name="suborderId" value="@part.Id">
+            @if (ViewData["FromTracking"] is true)
+            {
+                <input type="hidden" name="fromTracking" value="true">
+            }
+            @if (Model.Inline)
+            {
+                <input type="hidden" name="review" value="true">
+            }
+            <partial name="_ReviewStars" model='($"rider-stars-{part.Id}", $"Rate {part.Rider}")' />
+            <button type="submit" class="button button-primary">Submit rider rating</button>
+        </form>
+    }
+    else
+    {
+        <p>Order review submitted.</p>
+        @if (part.RiderRating is int rating)
+        {
+            <p>Rider rating: @rating / 5 stars</p>
+        }
+    }
+    @if (part.Rider is null && !part.HasFeedback)
+    {
+        <p class="review-note">A rider rating is unavailable for this delivery.</p>
+    }
+</div>

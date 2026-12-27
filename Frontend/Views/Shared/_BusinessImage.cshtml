@@ -1,0 +1,12 @@
+@model Frontend.ViewModels.BusinessImageModel
+@if (Model.Path is not null)
+{
+    <img class="@Model.CssClass" src="@Model.Path" asp-append-version="true"
+         alt="" width="800" height="450" loading="lazy" decoding="async">
+}
+else
+{
+    <span class="@Model.CssClass business-image-fallback" aria-hidden="true">
+        <span class="local-icon icon-@Model.Icon"></span>
+    </span>
+}

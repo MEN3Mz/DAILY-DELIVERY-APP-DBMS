@@ -1,0 +1,8 @@
+<form class="market-search" id="business-search" role="search" method="get" action="@Url.Content("~/customer")"
+      data-search-url="@Url.Action("FindBusinesses", "Customer")">
+    <input type="search" id="business-query" name="q" value="@Context.Request.Query["q"]" maxlength="100"
+           aria-label="Search for businesses or products" placeholder="Search for businesses or products...">
+    <button class="button button-primary market-search-submit" type="submit" aria-label="Search">
+        <span class="local-icon icon-search" aria-hidden="true"></span>
+    </button>
+</form>

@@ -1,0 +1,22 @@
+@model Frontend.ViewModels.ManagementViewModel
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <link rel="stylesheet" href="~/css/admin-portal.css" asp-append-version="true">
+    <script src="~/js/admin-portal.js" asp-append-version="true" defer></script>
+    <script src="~/js/business-logo.js" asp-append-version="true" defer></script>
+</head>
+<body class="admin-portal">
+    <a class="admin-skip" href="#admin-workspace">Skip to workspace</a>
+    <partial name="_AdminSidebar" model="Model" />
+    <main id="admin-workspace" class="admin-workspace" tabindex="-1">
+        <div class="admin-content">@RenderBody()</div>
+    </main>
+    <p class="admin-loading" role="status" data-admin-loading hidden>Loading admin workspace…</p>
+</body>
+</html>

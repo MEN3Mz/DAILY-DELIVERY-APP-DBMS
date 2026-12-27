@@ -1,0 +1,79 @@
+@using System.Globalization
+@using Frontend.ViewModels
+@model AdminModalModel
+@{
+    var row = Model.Row;
+    var section = ViewData["AdminSection"] as string;
+    var action = Model.Action;
+}
+<dialog class="admin-dialog" id="@Model.Id" data-admin-error-key="@Model.ErrorKey" aria-labelledby="@($"{Model.Id}-title")">
+    <header>
+        <div>
+            <h2 id="@($"{Model.Id}-title")">@Model.Title</h2>
+            @if (Model.Description is not null) { <p>@Model.Description</p> }
+        </div>
+        <button class="admin-icon-button" type="button" command="close" commandfor="@Model.Id" aria-label="Close dialog" title="Close">×</button>
+    </header>
+    <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section="@(section)"
+          asp-route-from='@Context.Request.Query["from"].FirstOrDefault()' asp-route-to='@Context.Request.Query["to"].FirstOrDefault()' class="admin-form">
+        <input type="hidden" name="action" value="@action">
+        @if (row is not null) { <input type="hidden" name="target" value="@row[0]"> }
+        @switch (action)
+        {
+            case "suspend":
+            case "blacklist":
+                <label>@(action == "suspend" ? "Suspension reason" : "Blacklist reason")
+                    <textarea name="description" maxlength="255" rows="4" required></textarea>
+                </label>
+                break;
+            case "voucher":
+                <label>Voucher code<input name="name" maxlength="30" autocomplete="off" required></label>
+                <div class="admin-form-pair">
+                    <label>Discount type<select name="available"><option value="false">Fixed amount (EGP)</option><option value="true">Percentage</option></select></label>
+                    <label>Discount amount<input name="price" type="number" min=".01" step=".01" required></label>
+                </div>
+                <label>Expiration date<input type="date" name="Options.Expiry" required></label>
+                <div class="admin-voucher-preview" data-admin-voucher-preview hidden>
+                    <partial name="_VoucherTicket" model='("", false, 0m, DateTime.Today, (decimal?)null, (string?)null)' />
+                </div>
+                break;
+            case "create-admin":
+                <div class="admin-form-names">
+                    <label>First name<input name="Options.FirstName" maxlength="30" required></label>
+                    <label>Middle name (optional)<input name="Options.MiddleName" maxlength="30"></label>
+                    <label>Last name<input name="Options.LastName" maxlength="30" required></label>
+                </div>
+                <label>Username<input name="Options.Username" maxlength="30" autocomplete="off" required></label>
+                <label>Email address<input name="Options.Email" type="email" maxlength="100" required></label>
+                <label>Password<input name="Options.Password" type="password" maxlength="30" autocomplete="new-password" required></label>
+                <label>Role<select name="Options.Type"><option>Zone Admin</option><option>Super Admin</option></select></label>
+                break;
+            case "assign-zone":
+                <p>Current zone <strong>@(row?[3] is string zone ? zone : "Unassigned")</strong></p>
+                break;
+            case "create-zone":
+                <label>Zone name<input name="category" maxlength="50" required></label>
+                break;
+        }
+        @if (action is "assign-zone" or "create-admin")
+        {
+            <label data-admin-zone-field>Assigned zone
+                <select name="Options.ZoneId" required>
+                    <option value="">@(action == "assign-zone" ? "Choose a zone" : "No zone")</option>
+                    @foreach (var zone in Model.Page.Zones)
+                    {
+                        <option value="@zone.Id" selected="@(action == "assign-zone" && Equals(row?[3], zone.Name))">@zone.Name</option>
+                    }
+                </select>
+            </label>
+        }
+        @if (action is "create-zone" or "zone-fee")
+        {
+            <label>Delivery fee (EGP)<input name="price" type="number" min="0" step=".01" value="@(action == "zone-fee" ? Convert.ToString(row?[2], CultureInfo.InvariantCulture) : null)" required></label>
+        }
+        <footer>
+            <button class="admin-button admin-secondary" type="button" command="close" commandfor="@Model.Id">Cancel</button>
+            <button class="admin-button @(Model.Destructive ? "admin-confirm-danger" : "admin-primary")" type="submit">@Model.Confirm</button>
+        </footer>
+    </form>
+</dialog>

@@ -1,0 +1,53 @@
+@model (int OrderId, DateTime PlacedAt, Frontend.ViewModels.CustomerPortalDelivery Delivery)
+@{
+    var part = Model.Delivery;
+}
+<div class="tracking-activity">
+    <h4>Order activity</h4>
+    <ol class="tracking-activity-timeline">
+        <li><strong>Order placed</strong><time datetime="@Model.PlacedAt.ToString("s")">@Model.PlacedAt.ToString("d MMM, HH:mm")</time></li>
+        @if (part.AssignedAt is DateTime assigned)
+        {
+            <li><strong>Rider assigned</strong><time datetime="@assigned.ToString("s")">@assigned.ToString("d MMM, HH:mm")</time></li>
+        }
+        @if (part.PickedUpAt is DateTime pickedUp)
+        {
+            <li><strong>Picked up</strong><time datetime="@pickedUp.ToString("s")">@pickedUp.ToString("d MMM, HH:mm")</time></li>
+        }
+        @if (part.DeliveredAt is DateTime arrived)
+        {
+            <li><strong>Delivered</strong><time datetime="@arrived.ToString("s")">@arrived.ToString("d MMM, HH:mm")</time></li>
+        }
+    </ol>
+</div>
+@if (part.Rider is not null)
+{
+    <section class="tracking-rider" aria-label="Delivery rider">
+        <span class="account-icon-tile"><span class="local-icon icon-truck" aria-hidden="true"></span></span>
+        <div>
+            <strong>@part.Rider</strong>
+            <p>@(part.Status == "Cancelled" ? "Rider previously assigned" : "Assigned rider")</p>
+        </div>
+        @if (part.RiderRating is int rating)
+        {
+            <span class="tracking-rider-rating"><span class="local-icon icon-star" aria-hidden="true"></span> @rating / 5</span>
+        }
+    </section>
+}
+else if (part.Status is "Placed" or "Assigned")
+{
+    <section class="tracking-rider" aria-label="Delivery rider">
+        <span class="account-icon-tile"><span class="local-icon icon-truck" aria-hidden="true"></span></span>
+        <strong>Waiting for rider assignment</strong>
+    </section>
+}
+@if (part.Status == "Delivered" && (!part.HasFeedback || (part.Rider is not null && part.RiderRating is null)))
+{
+    <details id="delivery-review-@part.Id" name="tracking-reviews" class="tracking-review">
+        <summary class="tracking-review-toggle">
+            <span class="local-icon icon-star" aria-hidden="true"></span> Review this delivery
+            <span class="local-icon icon-chevron" aria-hidden="true"></span>
+        </summary>
+        <partial name="_DeliveryReview" model="(Model.OrderId, part, false)" />
+    </details>
+}

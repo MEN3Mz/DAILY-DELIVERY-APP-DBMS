@@ -1,0 +1,66 @@
+@model Frontend.ViewModels.CustomerPersonalInformation
+@{
+    var failed = TempData["PasswordChangeFailed"] is true;
+    var notice = TempData["PasswordNotice"] as string;
+    var fields = new[] {
+        (Name: "currentPassword", Label: "Current password", AutoComplete: "current-password"),
+        (Name: "newPassword", Label: "New password", AutoComplete: "new-password"),
+        (Name: "repeatedPassword", Label: "Confirm new password", AutoComplete: "new-password")
+    };
+}
+<div class="account-overview">
+    <partial name="_AccountProfileSidebar" model="Model" />
+    <div class="account-overview-content">
+        <section class="account-section personal-information" aria-labelledby="personal-information-title">
+            <h2 id="personal-information-title">Personal information</h2>
+            <dl>
+                <div><dt><span class="local-icon profile-icon-user" aria-hidden="true"></span>Full name</dt><dd>@Model.FullName</dd></div>
+                <div><dt><span class="local-icon profile-icon-tag" aria-hidden="true"></span>Username</dt><dd>@Model.Username</dd></div>
+                <div><dt><span class="local-icon profile-icon-mail" aria-hidden="true"></span>Email address</dt><dd>@Model.Email</dd></div>
+                <div>
+                    <dt><span class="local-icon profile-icon-phone" aria-hidden="true"></span>Contact phone numbers</dt>
+                    <dd>
+                        @if (Model.Phones.Count == 0)
+                        {
+                            <span class="account-profile-empty">Phone numbers are unavailable</span>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var phone in Model.Phones)
+                                {
+                                    <li><a href="tel:@phone">@phone</a></li>
+                                }
+                            </ul>
+                        }
+                    </dd>
+                </div>
+            </dl>
+        </section>
+        <section id="change-password" class="account-section account-password" aria-labelledby="account-password-title">
+            <div>
+                <h2 id="account-password-title">Security &amp; password</h2>
+                <p>Update your password to keep your account secure.</p>
+            </div>
+            <form method="post" asp-controller="Account" asp-action="ChangePassword" asp-route-role="customer" class="account-password-form">
+                @foreach (var field in fields)
+                {
+                    <div class="account-password-field">
+                        <label class="market-sr-only" for="account-@field.Name">@field.Label</label>
+                        <input id="account-@field.Name" type="password" name="@field.Name" placeholder="@field.Label"
+                               autocomplete="@field.AutoComplete" maxlength="30" required>
+                        <button type="button" class="account-password-toggle" data-password-toggle
+                                aria-controls="account-@field.Name" aria-label="Show @field.Label.ToLowerInvariant()" aria-pressed="false" hidden>
+                            <span class="local-icon profile-icon-eye" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                }
+                @if (notice is not null)
+                {
+                    <p class="account-password-notice @(failed ? "is-error" : "")" role="@(failed ? "alert" : "status")">@notice</p>
+                }
+                <button type="submit" class="button button-primary">Save password</button>
+            </form>
+        </section>
+    </div>
+</div>

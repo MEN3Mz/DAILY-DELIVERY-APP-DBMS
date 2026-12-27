@@ -1,0 +1,66 @@
+@model Frontend.ViewModels.CustomerNewAddressViewModel
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Payment methods · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+</head>
+<body class="customer-page">
+    <partial name="~/Views/Customer/_CustomerHeader.cshtml"
+             model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.Address, Model.CartQuantity, AddressReturnTo: Model.ReturnTo)" />
+    <main>
+        <page-container class="cart-page account-overview-page">
+        <h1>Payment methods</h1>
+        @if (Frontend.ViewModels.CustomerNotices.ShouldDisplay(Model.Notice))
+        {
+            <p class="cart-notice" role="status">@Model.Notice</p>
+        }
+        <div class="account-overview">
+            <partial name="_AccountProfileSidebar" model="Model.Profile" />
+            <div class="account-overview-content">
+                <section id="saved-cards" class="account-section" aria-labelledby="saved-cards-title">
+                    <div class="account-section-heading">
+                        <h2 id="saved-cards-title">Saved cards</h2>
+                        <button type="button" class="button button-primary" command="show-modal" commandfor="add-card-dialog"><span aria-hidden="true">+</span> Add card</button>
+                    </div>
+                    @if (Model.Cards.Count == 0)
+                    {
+                        <p>No saved cards.</p>
+                    }
+                    else
+                    {
+                        <ul class="saved-payment-cards">
+                            @foreach (var card in Model.Cards)
+                            {
+                                <li class="saved-payment-card">
+                                    <span class="local-icon icon-payment-card" aria-hidden="true"></span>
+                                    <strong><span aria-hidden="true">•••• •••• •••• </span><span class="market-sr-only">Card ending in </span>@card.LastFour</strong>
+                                    <span>@card.HolderName</span>
+                                </li>
+                            }
+                        </ul>
+                        <p class="payment-card-privacy"><span class="local-icon icon-shield" aria-hidden="true"></span> Only masked card numbers are displayed.</p>
+                    }
+                    <dialog id="add-card-dialog" class="action-dialog" aria-labelledby="add-card-title">
+                        <h2 id="add-card-title">Add a card</h2>
+                        <form method="post" asp-action="SaveCard" class="management-fields">
+                            <label>Card number<input name="number" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" autocomplete="cc-number" required></label>
+                            <label>Cardholder name<input name="holder" maxlength="100" autocomplete="cc-name" required></label>
+                            <label>Expiration date<input name="expiration" type="date" required></label>
+                            <div class="card-action-line">
+                                <button type="button" class="market-toggle" command="close" commandfor="add-card-dialog">Close</button>
+                                <button class="button button-primary">Save card</button>
+                            </div>
+                        </form>
+                    </dialog>
+                </section>
+            </div>
+        </div>
+        </page-container>
+    </main>
+</body>
+</html>

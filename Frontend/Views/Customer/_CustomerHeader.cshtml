@@ -1,0 +1,49 @@
+@model Frontend.ViewModels.CustomerHeaderViewModel
+@{
+    var isFavorites = Context.Request.Path.StartsWithSegments("/customer/favourites");
+    var returnTo = Model.AddressReturnTo ?? (Context.Request.Path.StartsWithSegments("/customer/checkout")
+        ? "checkout"
+        : Model.IsCart ? "cart" : "home");
+}
+<header class="market-header">
+    <page-container class="market-wrap market-toolbar">
+        <partial name="_Brand" model='"/customer"' />
+        @await Component.InvokeAsync("DeliveryAddress", new { currentAddress = Model.Address, returnTo })
+        <nav class="market-nav" aria-label="Customer navigation">
+            <a href="~/customer" aria-current="@(Model.IsHome ? "page" : null)">Home</a>
+            <a asp-controller="CustomerPortal" asp-action="Orders"
+               aria-current="@(Context.Request.Path.StartsWithSegments("/customer/orders") ? "page" : null)">My orders</a>
+            <a asp-controller="CustomerPortal" asp-action="Favourites"
+               aria-current="@(isFavorites ? "page" : null)">Favorites</a>
+        </nav>
+        <div class="market-header-utilities">
+            <a class="market-cart" asp-controller="Customer" asp-action="Cart"
+               aria-current="@(Model.IsCart ? "page" : null)" aria-label="Cart: @Model.CartQuantity @(Model.CartQuantity == 1 ? "item" : "items")">
+                <span class="market-cart-icon" aria-hidden="true"></span>
+                <span aria-hidden="true">Cart · @Model.CartQuantity</span>
+            </a>
+            <details class="market-profile">
+                <summary aria-label="Profile menu">
+                    <span class="market-avatar" aria-hidden="true">@User.Identity?.Name?.FirstOrDefault()</span>
+                    <span class="market-profile-name">Hello, @(User.Identity?.Name)</span>
+                    <span class="local-icon icon-chevron market-profile-chevron" aria-hidden="true"></span>
+                </summary>
+                <div class="market-address-menu market-profile-menu">
+                    <a class="market-address-option" asp-controller="CustomerPortal" asp-action="Account">Account details</a>
+                    <a class="market-address-option" asp-controller="CustomerAddress" asp-action="Addresses">Addresses</a>
+                    <a class="market-address-option" asp-controller="CustomerAddress" asp-action="PaymentMethods">Payment methods</a>
+                    <a class="market-address-option" asp-controller="CustomerPortal" asp-action="Vouchers">Vouchers</a>
+                    <form method="post" action="@Url.Content("~/customer/logout")" asp-antiforgery="true">
+                        <button type="submit" class="market-address-option">Log out</button>
+                    </form>
+                </div>
+            </details>
+            <button type="button" class="customer-theme-toggle" data-customer-theme-toggle aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+                <span class="customer-theme-indicator" aria-hidden="true"></span>
+            </button>
+        </div>
+    </page-container>
+</header>
+<p class="favorite-error" data-favorite-error role="alert" hidden></p>
+<script src="~/js/customer-favorites.js" asp-append-version="true" defer></script>
+<script src="~/js/business-logo.js" asp-append-version="true" defer></script>

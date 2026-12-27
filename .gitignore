@@ -1,0 +1,33 @@
+# Build outputs and package caches
+[Bb]in/
+[Oo]bj/
+node_modules/
+[Tt]est[Rr]esults/
+*.user
+*.suo
+
+# Local IDE and app configuration
+.vs/
+.idea/
+.env
+.env.*
+appsettings.Local.json
+appsettings.*.local.json
+/Frontend/appsettings.Development.json
+/Frontend/FRONTEND_PLAN.md
+
+# Local database files and course hand-in copies
+*.mdf
+*.ndf
+*.ldf
+*.bak
+seed_data.sql
+*-seed_data.sql
+/Submission/
+/*.zip
+/CSEN501 - Milestone 2 - SQL code (Lab manual)/
+/CSEN501 - Milestone 3 - Project Description (Project).pdf
+
+# OS metadata
+Thumbs.db
+.DS_Store

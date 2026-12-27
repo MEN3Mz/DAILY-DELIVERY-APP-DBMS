@@ -1,0 +1,7 @@
+{
+  "name": "daily-preview",
+  "private": true,
+  "scripts": {
+    "start": "dotnet run --project Frontend/Frontend.csproj --artifacts-path Frontend/obj/npm-preview -- --environment Development --urls http://localhost:5188"
+  }
+}

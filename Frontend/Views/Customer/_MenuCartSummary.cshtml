@@ -1,0 +1,52 @@
+@model (Frontend.ViewModels.CustomerCartViewModel? Cart, int BusinessId)
+<aside class="menu-cart-summary" id="menu-cart-summary" aria-labelledby="menu-cart-title">
+    <h2 id="menu-cart-title"><span class="market-cart-icon" aria-hidden="true"></span> Your cart</h2>
+    @{ var error = TempData["MenuCartError"] as string; }
+    <p class="daily-form-warning" role="alert" data-menu-cart-error hidden="@(error is null)">@error</p>
+    @if (Model.Cart is null || Model.Cart.Items.Count == 0)
+    {
+        <div class="menu-empty-cart">
+            <span class="local-icon icon-package" aria-hidden="true"></span>
+            <strong>Your cart is empty</strong>
+            <p>Add items from the menu to get started.</p>
+        </div>
+    }
+    else
+    {
+        <ul class="menu-cart-items">
+            @foreach (var item in Model.Cart.Items)
+            {
+                <li>
+                    <div>
+                        <strong>@item.ProductName</strong>
+                        <p>@item.BusinessName · EGP @item.UnitPrice.ToString("0.00") each</p>
+                        <partial name="_CartItemNote" model="new Frontend.ViewModels.CustomerCartNoteViewModel(item, ReturnToBusinessId: Model.BusinessId)" />
+                    </div>
+                    <strong>EGP @item.LineTotal.ToString("0.00")</strong>
+                    <div class="menu-cart-line-actions">
+                        <form method="post" asp-action="ChangeCartItem" class="cart-stepper" aria-label="Quantity for @item.ProductName">
+                            <input type="hidden" name="productId" value="@item.ProductId">
+                            <input type="hidden" name="returnToBusinessId" value="@Model.BusinessId">
+                            <input type="hidden" name="previousQuantity" value="@item.Quantity">
+                            <button type="submit" name="quantity" value="@(item.Quantity - 1)" disabled="@(!item.IsAvailable || item.Quantity <= 1)" aria-label="Decrease quantity of @item.ProductName">−</button>
+                            <span class="menu-cart-quantity">@item.Quantity</span>
+                            <button type="submit" name="quantity" value="@(item.Quantity + 1)" disabled="@(!item.IsAvailable || item.Quantity >= 10)" aria-label="Increase quantity of @item.ProductName">+</button>
+                        </form>
+                        <form method="post" asp-action="RemoveCartItem">
+                            <input type="hidden" name="productId" value="@item.ProductId">
+                            <input type="hidden" name="returnToBusinessId" value="@Model.BusinessId">
+                            <button type="submit" class="market-toggle cart-remove-item" title="Remove item" aria-label="Remove @item.ProductName from cart">
+                                <span class="local-icon icon-trash" aria-hidden="true"></span>
+                            </button>
+                        </form>
+                    </div>
+                </li>
+            }
+        </ul>
+        <div class="menu-cart-subtotal"><span>Subtotal</span><strong>EGP @Model.Cart.Subtotal.ToString("0.00")</strong></div>
+        <div class="menu-cart-actions">
+            <a class="button market-toggle" asp-action="Cart">View cart</a>
+            <a class="button button-primary" asp-action="Checkout">Checkout</a>
+        </div>
+    }
+</aside>

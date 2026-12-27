@@ -1,0 +1,7 @@
+@model Frontend.ViewModels.LoginViewModel
+@{
+    Layout = "_AccountLayout";
+    ViewData["Title"] = Model.IsAdminLogin ? "Admin login" : "Login";
+    ViewData["AdminLogin"] = Model.IsAdminLogin;
+}
+<partial name="_LoginForm" model="Model" />

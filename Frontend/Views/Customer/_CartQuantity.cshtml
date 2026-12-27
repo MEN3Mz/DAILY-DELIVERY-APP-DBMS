@@ -1,0 +1,39 @@
+@model Frontend.ViewModels.CustomerCartQuantityViewModel
+<div class="cart-line-actions" data-checkout-cart-action="@Model.ReturnToCheckout.ToString().ToLowerInvariant()">
+    @if (Model.IsAvailable)
+    {
+        <form method="post" asp-controller="Customer" asp-action="ChangeCartItem" asp-antiforgery="true"
+              class="cart-quantity-form" data-cart-quantity>
+            <input type="hidden" name="productId" value="@Model.ProductId">
+            <input type="hidden" name="previousQuantity" value="@Model.Quantity">
+            <input type="hidden" name="returnToCheckout" value="@Model.ReturnToCheckout.ToString().ToLowerInvariant()">
+            @if (Model.VoucherId is int voucherId)
+            {
+                <input type="hidden" name="voucherId" value="@voucherId">
+            }
+            <div class="cart-stepper" role="group" aria-label="Quantity for @Model.ProductName">
+                <button type="button" data-quantity-minus aria-label="Decrease quantity of @Model.ProductName" hidden>−</button>
+                <input type="number" name="quantity" value="@Model.Quantity" min="1" max="10" step="1"
+                       inputmode="numeric" required aria-label="Quantity for @Model.ProductName">
+                <button type="button" data-quantity-plus aria-label="Increase quantity of @Model.ProductName" hidden>+</button>
+            </div>
+            <button type="submit" class="market-toggle" data-quantity-update
+                    aria-label="Update quantity for @Model.ProductName">Update</button>
+        </form>
+    }
+    else
+    {
+        <span>Qty @Model.Quantity</span>
+    }
+    <form method="post" asp-controller="Customer" asp-action="RemoveCartItem" asp-antiforgery="true">
+        <input type="hidden" name="productId" value="@Model.ProductId">
+        <input type="hidden" name="returnToCheckout" value="@Model.ReturnToCheckout.ToString().ToLowerInvariant()">
+        @if (Model.VoucherId is int voucherId)
+        {
+            <input type="hidden" name="voucherId" value="@voucherId">
+        }
+        <button type="submit" class="market-toggle cart-remove-item" title="Remove item" aria-label="Remove @Model.ProductName from cart">
+            <span class="local-icon icon-trash" aria-hidden="true"></span>
+        </button>
+    </form>
+</div>

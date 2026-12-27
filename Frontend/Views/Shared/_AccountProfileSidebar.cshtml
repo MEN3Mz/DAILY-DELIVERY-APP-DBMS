@@ -1,0 +1,21 @@
+@model Frontend.ViewModels.CustomerPersonalInformation
+@{
+    var page = ViewContext.RouteData.Values["action"]?.ToString();
+}
+<aside class="account-profile-column" aria-label="Account profile">
+    <div class="account-section account-profile-sidebar">
+        <div class="account-profile-identity">
+            <span class="account-profile-avatar" aria-hidden="true">@char.ToUpperInvariant(Model.FullName.FirstOrDefault())</span>
+            <strong>@Model.FullName</strong>
+            <span class="account-profile-username">@@@Model.Username</span>
+            <span class="account-profile-wallet">Wallet: EGP @Model.WalletBalance.ToString("0.00")</span>
+        </div>
+        <nav class="account-profile-nav" aria-label="Account navigation">
+            <a asp-controller="CustomerPortal" asp-action="Account" aria-current="@(page == "Account" ? "page" : null)">Account details</a>
+            <a asp-controller="CustomerAddress" asp-action="Addresses" aria-current="@(page == "Addresses" ? "page" : null)">Addresses</a>
+            <a asp-controller="CustomerAddress" asp-action="PaymentMethods" aria-current="@(page == "PaymentMethods" ? "page" : null)">Payment methods</a>
+            <a asp-controller="CustomerPortal" asp-action="Vouchers" aria-current="@(page == "Vouchers" ? "page" : null)">Vouchers</a>
+        </nav>
+    </div>
+    <partial name="_AccountSignOut" />
+</aside>

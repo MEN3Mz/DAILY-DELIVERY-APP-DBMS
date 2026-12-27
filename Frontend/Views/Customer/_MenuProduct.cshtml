@@ -1,0 +1,95 @@
+@using Frontend.ViewModels
+@model (int BusinessId, CustomerProduct Product, string ImageIcon, bool HasAddress, string? CartNotice, bool CartAdded)
+@{
+    var product = Model.Product;
+    var dialogId = $"customize-{product.Id}";
+    var image = CustomerImages.Product(product.Name);
+    var discounted = product.FinalPrice < product.Price;
+    var max = 10 - product.Quantity;
+    var unitPrice = product.FinalPrice.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+<li class="business-product menu-product" id="product-@product.Id"
+    data-product-favourite="@product.IsFavorite.ToString().ToLowerInvariant()"
+    data-product-recommended="@product.IsRecommended.ToString().ToLowerInvariant()"
+    data-menu-text="@($"{product.Name} {product.Description} {product.Category}")">
+    <div class="menu-product-media">
+        <partial name="_BusinessImage" model='new BusinessImageModel(image, "product-photo", Model.ImageIcon)' />
+        @if (discounted)
+        {
+            <span class="menu-discount">EGP @((product.Price - product.FinalPrice).ToString("0.00")) off</span>
+        }
+        <partial name="_FavoriteButton" model='new FavoriteButtonModel(product.Id, product.Name, product.IsFavorite, Model.BusinessId)' />
+    </div>
+    <div class="menu-product-body">
+        <h4>@product.Name</h4>
+        @if (!string.IsNullOrWhiteSpace(product.Description))
+        {
+            <p class="menu-product-description">@product.Description</p>
+        }
+        @if (product.IsRecommended)
+        {
+            <p class="menu-recommended">Recommended for you</p>
+        }
+        <div class="menu-product-bottom">
+            <p class="business-price">
+                <strong>EGP @product.FinalPrice.ToString("0.00")</strong>
+                @if (discounted)
+                {
+                    <del>EGP @product.Price.ToString("0.00")</del>
+                }
+            </p>
+            @if (Model.HasAddress && max > 0)
+            {
+                <button type="button" class="button button-primary menu-add" command="show-modal" commandfor="@dialogId"
+                        aria-label="Customize @product.Name" aria-haspopup="dialog">+</button>
+            }
+        </div>
+        @if (max <= 0)
+        {
+            <p class="menu-product-description">Product limit reached.</p>
+        }
+        @if (Model.CartNotice is not null)
+        {
+            <p class="product-cart-feedback" role="status" data-cart-added="@Model.CartAdded.ToString().ToLowerInvariant()">@Model.CartNotice</p>
+        }
+    </div>
+    @if (Model.HasAddress && max > 0)
+    {
+        <dialog id="@dialogId" class="action-dialog menu-product-dialog" aria-labelledby="@($"{dialogId}-title")">
+            <div class="menu-dialog-media">
+                <partial name="_BusinessImage" model='new BusinessImageModel(image, "product-photo", Model.ImageIcon)' />
+                <button type="button" class="market-toggle menu-dialog-close" command="close" commandfor="@dialogId" aria-label="Close">×</button>
+            </div>
+            <div class="menu-dialog-body">
+                <h2 id="@($"{dialogId}-title")">@product.Name</h2>
+                @if (!string.IsNullOrWhiteSpace(product.Description))
+                {
+                    <p>@product.Description</p>
+                }
+                <p class="business-price">
+                    <strong>EGP @product.FinalPrice.ToString("0.00")</strong>
+                    @if (discounted)
+                    {
+                        <del>EGP @product.Price.ToString("0.00")</del>
+                    }
+                </p>
+                <form method="post" asp-action="AddToCart" asp-route-id="@Model.BusinessId" asp-antiforgery="true"
+                      class="product-cart-form" data-unit-price="@unitPrice">
+                    <input type="hidden" name="productId" value="@product.Id">
+                    <label class="menu-note">Special instructions <span>(optional)</span>
+                        <textarea name="notes" maxlength="255" rows="2"></textarea>
+                    </label>
+                    <div class="menu-dialog-actions">
+                        <div class="cart-stepper">
+                            <button type="button" data-quantity-minus aria-label="Decrease quantity" disabled>−</button>
+                            <input type="number" name="quantity" min="1" max="@max" value="1" required aria-label="Quantity">
+                            <button type="button" data-quantity-plus aria-label="Increase quantity" disabled="@(max == 1)">+</button>
+                        </div>
+                        <button type="submit" class="button button-primary" data-cart-submit>Add to cart · <span data-cart-total>EGP @product.FinalPrice.ToString("0.00")</span></button>
+                    </div>
+                    <p data-modal-feedback role="status" hidden></p>
+                </form>
+            </div>
+        </dialog>
+    }
+</li>

@@ -1,0 +1,507 @@
+@using Frontend.Data
+@model Frontend.ViewModels.ManagementViewModel
+@{
+    var title = Model.Role switch { "admin" => "Admin dashboard", "partner" => "Partner workspace", _ => "Rider dashboard" };
+    var isRider = Model.Role == "rider";
+    var isRiderAccount = Model.RiderAccount is not null;
+    var riderSectionLabels = new[] { "Active deliveries", "Delivery history", "Rating breakdown", "Daily earnings" };
+    var riderSections = new[] { "active-deliveries", "delivery-history", "ratings", "daily-earnings" };
+    var riderIcons = new[] { "scooter", "clock", "star", "coin" };
+    var adminSection = ViewData["AdminSection"] as string;
+    var adminOverview = Model.IsSuperAdmin && adminSection is null;
+    var adminGroup = ManagementDatabase.AdminGroups.FirstOrDefault(group => group.Pages.Contains(adminSection));
+    var selectedPanel = Model.IsSuperAdmin
+        ? Array.FindIndex(ManagementDatabase.AdminSections.ToArray(), item => item.Slug == adminSection)
+        : isRider && !isRiderAccount ? Array.IndexOf(riderSections, Context.Request.Query["section"].ToString()) : -1;
+    var riderOverview = isRider && !isRiderAccount && selectedPanel < 0;
+    var panelOrder = adminOverview ? new[] { 0 }
+        : Model.IsSuperAdmin ? Enumerable.Range(0, Model.Panels.Count)
+            .Where(index => ManagementDatabase.AdminPageFor(ManagementDatabase.AdminSections[index].Slug) == adminSection)
+            .OrderBy(index => index != selectedPanel).ToArray()
+        : riderOverview ? new[] { 0, 3, 2, 1 } : Enumerable.Range(0, Model.Panels.Count).ToArray();
+    var pageTitle = adminGroup.Title ?? (selectedPanel >= 0 ? Model.Panels[selectedPanel].Title : adminOverview ? "Overview" : title);
+    var metricIcons = new[] { "package", "wallet", "scooter", "star" };
+    var firstPanel = Model.Panels.FirstOrDefault();
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@(isRiderAccount ? "My account" : pageTitle) · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    @if (Model.Role == "rider")
+    {
+        <link rel="stylesheet" href="~/css/rider-dashboard.css" asp-append-version="true">
+        <script src="~/js/rider-availability.js" asp-append-version="true" defer></script>
+    }
+</head>
+<body class="management @(isRider ? "rider-dashboard" : Model.IsSuperAdmin ? "super-admin-dashboard" : "")">
+<div class="management-layout">
+    <aside class="management-sidebar">
+        <partial name="_Brand" model='"/" + Model.Role' />
+        <div class="workspace-identity">
+            @if (isRider)
+            {
+                <span class="management-avatar" aria-hidden="true">@Model.Name.FirstOrDefault()</span>
+            }
+            <strong>@Model.Name</strong><br><small>@Model.Subtitle</small>
+        </div>
+        <nav aria-label="Workspace navigation">
+            @if (isRider)
+            {
+                <a asp-action="Dashboard" asp-route-role="@Model.Role" asp-route-from="@Model.From.ToString("yyyy-MM-dd")"
+                   asp-route-to="@Model.To.ToString("yyyy-MM-dd")" aria-current="@(riderOverview ? "page" : null)">
+                    <span class="local-icon icon-dashboard" aria-hidden="true"></span> Overview
+                </a>
+            }
+            else if (Model.IsSuperAdmin)
+            {
+                foreach (var group in ManagementDatabase.AdminGroups)
+                {
+                    <a asp-action="AdminPage" asp-route-section="@group.Pages[0]"
+                       aria-current="@(group.Pages.Contains(adminSection) ? "location" : null)">
+                        <span class="local-icon icon-@group.Icon" aria-hidden="true"></span> @group.Title
+                    </a>
+                }
+            }
+            else
+            {
+                <a href="#overview" aria-current="page"><span class="local-icon icon-dashboard" aria-hidden="true"></span> Overview</a>
+            }
+            @for (var index = 0; !Model.IsSuperAdmin && index < (isRider ? riderSections.Length : Model.Panels.Count); index++)
+            {
+                if (isRider)
+                {
+                    <a asp-action="Dashboard" asp-route-role="@Model.Role" asp-route-section="@riderSections[index]"
+                       asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")"
+                       aria-current="@(selectedPanel == index ? "page" : null)">
+                        <span class="local-icon icon-@riderIcons[index]" aria-hidden="true"></span> @riderSectionLabels[index]
+                    </a>
+                }
+                else
+                {
+                    <a href="#panel-@index"><span class="local-icon @(index == 0 ? "icon-store" : "icon-chart")" aria-hidden="true"></span> @Model.Panels[index].Title</a>
+                }
+            }
+            @if (isRider)
+            {
+                <a asp-action="RiderAccount" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")"
+                   aria-current="@(isRiderAccount ? "page" : null)"><span class="local-icon icon-profile-user" aria-hidden="true"></span> My account</a>
+            }
+        </nav>
+        <form method="post" asp-action="Logout" asp-route-role="@Model.Role">
+            <button class="button button-primary" type="submit"><span class="local-icon icon-logout" aria-hidden="true"></span> Log out</button>
+        </form>
+    </aside>
+    <main class="management-main" id="overview" aria-label="@adminGroup.Title">
+        @if (Model.RiderAccount is { } account)
+        {
+            <header class="management-intro"><h1>My account</h1></header>
+            <section class="management-card rider-account-card" aria-labelledby="rider-account-title">
+                <h2 id="rider-account-title">@account.Name</h2>
+                <dl>
+                    <div><dt>Account status</dt><dd><span class="management-status @(account.Status == "Active" ? "" : "is-inactive")">@account.Status</span></dd></div>
+                    <div><dt>Phone numbers</dt><dd>
+                        @if (account.Phones.Count == 0)
+                        {
+                            <span>Phone numbers are unavailable</span>
+                        }
+                        else
+                        {
+                            <ul>@foreach (var phone in account.Phones) { <li><a href="tel:@phone">@phone</a></li> }</ul>
+                        }
+                    </dd></div>
+                    <div><dt>Location</dt><dd>No separate location on file</dd></div>
+                    <div><dt>Assigned zone</dt><dd>@account.Zone</dd></div>
+                </dl>
+            </section>
+            <section id="change-password" class="management-card rider-account-card rider-password-card" aria-labelledby="rider-password-title">
+                <h2 id="rider-password-title">Security &amp; password</h2>
+                <form method="post" asp-controller="Account" asp-action="ChangePassword" asp-route-role="rider" class="management-fields">
+                    <label>Current password
+                        <input type="password" name="currentPassword" autocomplete="current-password" maxlength="30" required>
+                    </label>
+                    <label>New password
+                        <input type="password" name="newPassword" autocomplete="new-password" maxlength="30" required>
+                    </label>
+                    <label>Confirm new password
+                        <input type="password" name="repeatedPassword" autocomplete="new-password" maxlength="30" required>
+                    </label>
+                    @if (TempData["PasswordNotice"] is string passwordNotice)
+                    {
+                        var failed = TempData["PasswordChangeFailed"] is true;
+                        <p class="rider-password-notice @(failed ? "is-error" : "")" role="@(failed ? "alert" : "status")">@passwordNotice</p>
+                    }
+                    <button class="button button-primary" type="submit">Save password</button>
+                </form>
+            </section>
+        }
+        else
+        {
+        @if (!riderOverview && (!Model.IsSuperAdmin || adminOverview))
+        {
+        <header class="management-intro">
+            <div>
+                <h1>@pageTitle</h1>
+                @if (!isRider && !Model.IsSuperAdmin)
+                {
+                    <p>@Model.Subtitle</p>
+                }
+            </div>
+            <div>
+                @if (!isRider && !Model.IsSuperAdmin)
+                {
+                <details class="management-profile">
+                    <summary>@Model.Name</summary>
+                    <p>@Model.Subtitle</p>
+                    <form method="post" asp-action="Logout" asp-route-role="@Model.Role">
+                        <button class="button button-primary">Log out</button>
+                    </form>
+                </details>
+                }
+            </div>
+        </header>
+        }
+        @if (adminGroup.Pages is { Length: > 1 } groupPages)
+        {
+            <nav class="admin-section-nav" aria-label="@adminGroup.Title">
+                @foreach (var slug in groupPages)
+                {
+                    var item = ManagementDatabase.AdminSections.First(item => item.Slug == slug);
+                    <a class="button" asp-action="AdminPage" asp-route-section="@slug"
+                       aria-current="@(adminSection == slug ? "page" : null)">@item.Title</a>
+                }
+            </nav>
+        }
+        @if ((riderOverview || (isRider && selectedPanel == 0)) && Model.Available is bool available)
+        {
+            var riderZone = Model.Subtitle.Split(" · ", 2)[0];
+            <section class="rider-workspace" aria-label="Delivery availability">
+                <div class="rider-workspace-intro">
+                    <div>
+                        <p class="rider-workspace-label">Your delivery workspace</p>
+                        <h2>Ready when you are.</h2>
+                        <p>Manage delivery assignments in @riderZone.</p>
+                    </div>
+                    <partial name="~/Views/CustomerPortal/_TrackingScooter.cshtml" />
+                </div>
+                <form method="post" asp-action="Update" asp-route-role="@Model.Role" class="rider-availability">
+                    <input type="hidden" name="available" value="@((!available).ToString().ToLowerInvariant())">
+                    <div>
+                        <strong>Available for deliveries</strong>
+                        <p role="status"><span data-availability-status>@(available ? "Accepting orders" : "Not accepting orders")</span> · @riderZone</p>
+                    </div>
+                    <button type="submit" class="rider-availability-toggle" name="action" value="availability"
+                            role="switch" aria-label="Accepting orders" aria-checked="@(available.ToString().ToLowerInvariant())">
+                        <span class="rider-availability-track" aria-hidden="true"></span>
+                        <span class="rider-sr-only" aria-hidden="true" data-availability-label>@(available ? "Available" : "Unavailable")</span>
+                    </button>
+                    <p class="rider-availability-error" role="alert" hidden></p>
+                </form>
+            </section>
+        }
+        @if (Model.Notice is not null)
+        {
+            <p class="management-card management-warning" role="status">@Model.Notice</p>
+        }
+        @if (Model.IsSuperAdmin ? adminSection is "revenue" or "zones" or "rider-performance" : !riderOverview && (!isRider || selectedPanel != 0))
+        {
+            <form class="management-period" method="get" asp-action="@(Model.IsSuperAdmin ? "AdminPage" : "Dashboard")"
+                  asp-route-role="@(Model.IsSuperAdmin ? null : Model.Role)" asp-route-section="@adminSection">
+                @if (isRider && selectedPanel >= 0)
+                {
+                    <input type="hidden" name="section" value="@riderSections[selectedPanel]">
+                }
+                <label>Report from<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></label>
+                <label>Report to<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></label>
+                <button class="button button-primary">Apply dates</button>
+            </form>
+        }
+        @if (!isRider && (!Model.IsSuperAdmin || adminOverview))
+        {
+            <div class="management-metrics">
+                @foreach (var metric in Model.Metrics)
+                {
+                    <div class="management-card management-metric">
+                        <span class="local-icon icon-chart" aria-hidden="true"></span>
+                        <strong>@metric.Value</strong><p>@metric.Label</p>
+                    </div>
+                }
+            </div>
+        }
+        @if (!Model.IsSuperAdmin && Model.WarningCount > 0)
+        {
+            <section class="management-card management-warning">
+                <h2>Order reconciliation</h2>
+                <p>@Model.WarningCount order(s) have an amount or payment discrepancy.</p>
+                <a class="button button-primary" href="#panel-1">Review orders</a>
+            </section>
+        }
+        <div class="management-panels @(riderOverview ? "rider-overview-panels" : "")">
+            @foreach (var index in panelOrder)
+            {
+                if (isRider && selectedPanel >= 0 && selectedPanel != index) continue;
+                var panel = Model.Panels[index];
+                var isEarningsPreview = riderOverview && index == 3;
+                var isHistoryPreview = riderOverview && index == 1;
+                var isRatingBreakdown = isRider && panel.Title == "Rating breakdown";
+                if (isRider && selectedPanel < 0 && !isRatingBreakdown)
+                {
+                    panel = panel with { Rows = panel.Rows.Take(10).ToArray() };
+                }
+                var hideId = panel.Actions is "Approval" or "Delivery" or "Product" or "BusinessAdmin" or "Zones" or "Admins" or "Customers";
+                var titleInTabs = adminGroup.Pages is { Length: > 1 } && index == selectedPanel;
+                <section id="panel-@index" aria-label="@(titleInTabs ? panel.Title : null)" class="management-card @(selectedPanel >= 0 || hideId || isHistoryPreview || panel.Title == "Business profile" ? "management-wide" : "") @(isRatingBreakdown ? "management-rating-card" : "")">
+                    @if (!titleInTabs)
+                    {
+                    <div class="rider-panel-heading">
+                        <h2>@(isEarningsPreview ? "Earnings overview" : isHistoryPreview ? "Recent deliveries" : riderOverview && isRatingBreakdown ? "Customer ratings" : panel.Title)</h2>
+                        @if (riderOverview && index == 0)
+                        {
+                            <span class="management-status">@Model.Metrics[2].Value active</span>
+                        }
+                    </div>
+                    }
+                    @if (isRatingBreakdown && panel.Rows.Count > 0)
+                    {
+                        var rating = panel.Rows[0];
+                        <p class="management-rating-summary"><strong>@ManagementDatabase.Format(rating[0]) average</strong> · @ManagementDatabase.Format(rating[1]) ratings</p>
+                    }
+                    @if (!isEarningsPreview && panel.Title is ("Revenue analytics" or "Daily earnings" or "Rating breakdown") && panel.Rows.Count > 0)
+                    {
+                        var bars = panel.Title == "Rating breakdown"
+                            ? panel.Rows[0].Skip(2).Select((value, position) => (Label: new string('★', 5 - position), Value: Convert.ToDecimal(value))).ToArray()
+                            : panel.Rows.Select(row => (
+                                Label: row[0] is DateTime day ? day.ToString("d MMM") : ManagementDatabase.Format(row[0]),
+                                Value: row[panel.Title == "Daily earnings" ? 2 : 3] is decimal amount ? amount : 0m)).ToArray();
+                        var peak = isRatingBreakdown ? Math.Max(1, bars.Sum(bar => bar.Value)) : Math.Max(1, bars.Max(bar => bar.Value));
+                        <div class="management-chart">
+                            @foreach (var bar in (isRider ? bars : bars.Take(12)))
+                            {
+                                <label>
+                                    @if (isRatingBreakdown)
+                                    {
+                                        <span class="rider-rating-stars" aria-hidden="true">@bar.Label</span>
+                                        <span class="rider-sr-only">@(bar.Label.Length == 1 ? "1 star" : $"{bar.Label.Length} stars")</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@bar.Label</span>
+                                    }
+                                    <progress value="@bar.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                            max="@peak.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+                                    <span>@(isRatingBreakdown ? $"{bar.Value / peak:P0}" : ManagementDatabase.Format(bar.Value))</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                    @if (panel.Actions is "Zones" or "Admins" ||
+                        (panel.Actions == "Business" && (panel.Rows.Count == 0 || Equals(panel.Rows[0][2], "Rejected"))))
+                    {
+                        <partial name="_WorkspaceForms" model="(Model, panel.Actions!)" />
+                    }
+                    @if (panel.Actions == "Product" && firstPanel?.Rows.Count > 0)
+                    {
+                        <details class="management-editor">
+                            <summary class="button button-primary">Add product</summary>
+                            <partial name="_ProductForm" model='new object?[] { null, "", "", null, null, true, "" }' />
+                        </details>
+                    }
+                    @if (panel.Actions == "Business" && panel.Rows.Count > 0)
+                    {
+                        <img class="management-business-photo"
+                             src="@(Equals(panel.Rows[0][1], "Pharmacy") ? Url.Content("~/images/pharmacy-product.png") : Url.Content("~/images/restaurant-cover.png"))" alt="">
+                        <details class="management-editor">
+                            <summary class="button button-primary">Edit business</summary>
+                            <form method="post" asp-action="Update" asp-route-role="partner" class="management-fields">
+                                <label>Opening time<input name="opening" type="time"></label>
+                                <label>Closing time<input name="closing" type="time"></label>
+                                <label>Website<input name="website" type="text" inputmode="url" placeholder="www.example.com" maxlength="255"></label>
+                                <button class="button button-primary" name="action" value="edit-business">Save business</button>
+                            </form>
+                        </details>
+                    }
+                    @if (isEarningsPreview)
+                    {
+                        decimal.TryParse(Model.Metrics[1].Value, System.Globalization.NumberStyles.Number,
+                            System.Globalization.CultureInfo.InvariantCulture, out var earnings);
+                        var chartMax = Math.Max(1m, Math.Ceiling(earnings));
+                        var barHeight = Math.Clamp((int)(earnings / chartMax * 100), 0, 100);
+                        <div class="rider-earnings-preview">
+                            <p>Selected reporting period</p>
+                            <strong>EGP @Model.Metrics[1].Value</strong>
+                            <div class="rider-earnings-chart" aria-hidden="true">
+                                <span class="rider-earnings-scale"><span>@chartMax</span><span>0</span></span>
+                                <span class="rider-earnings-plot"><span class="rider-earnings-bar" style="height: @(barHeight)%"></span></span>
+                                <span>Period total</span>
+                            </div>
+                        </div>
+                    }
+                    else if (panel.Rows.Count == 0)
+                    {
+                        if (isRider && index == 0)
+                        {
+                            <div class="rider-deliveries-empty">
+                                <span class="local-icon icon-scooter" aria-hidden="true"></span>
+                                <strong>Waiting for your next delivery</strong>
+                                <p>New assignments will appear here.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <p>No records to display.</p>
+                        }
+                    }
+                    else if (isHistoryPreview)
+                    {
+                        <div class="management-table-wrap">
+                            <table class="management-table rider-history-preview">
+                                <thead><tr><th scope="col">Order</th><th scope="col">Business</th><th scope="col">Date</th><th scope="col">Status</th></tr></thead>
+                                <tbody>
+                                    @foreach (var row in panel.Rows)
+                                    {
+                                        var date = row[4] as DateTime? ?? row[3] as DateTime?;
+                                        <tr><td>#@row[0]</td><td>@row[1]</td><td>@date?.ToString("d MMM")</td>
+                                            <td><span class="management-status @(Equals(row[2], "Cancelled") ? "is-inactive" : "")">@row[2]</span></td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else if (panel.Actions == "Delivery")
+                    {
+                        <div class="management-deliveries">
+                            @foreach (var row in panel.Rows)
+                            {
+                                var pickedUp = row[5] as string == "Picked Up";
+                                <article class="management-delivery">
+                                    <header><strong>Order #@row[1]</strong><span class="management-status">@row[5]</span></header>
+                                    <dl>
+                                        <div><dt>Pickup</dt><dd>@row[2] · @row[3]</dd></div>
+                                        <div><dt>Drop-off</dt><dd>@row[4]</dd></div>
+                                        <div><dt>Assigned</dt><dd>@ManagementDatabase.Format(row[6])</dd></div>
+                                        <div><dt>Expected delivery</dt><dd>@row[7] min</dd></div>
+                                    </dl>
+                                    <ol class="management-delivery-progress" aria-label="Delivery progress">
+                                        <li class="is-complete">Assigned</li>
+                                        <li class="@(pickedUp ? "is-complete" : "")">Picked up</li>
+                                        <li>Delivered</li>
+                                    </ol>
+                                    <form method="post" asp-action="Update" asp-route-role="@Model.Role"
+                                          asp-route-section="@(selectedPanel >= 0 ? riderSections[selectedPanel] : null)"
+                                          asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">
+                                        <input type="hidden" name="target" value="@row[0]">
+                                        <button class="button button-primary" name="action" value="@(pickedUp ? "deliver" : "pickup")">@(pickedUp ? "Mark as delivered" : "Mark as picked up")</button>
+                                    </form>
+                                </article>
+                            }
+                        </div>
+                    }
+                    else if (!isRatingBreakdown)
+                    {
+                        <div class="management-table-wrap">
+                            <table class="management-table">
+                                <thead><tr>
+                                    @foreach (var column in panel.Columns.Skip(hideId ? 1 : 0))
+                                    {
+                                        <th scope="col">@column</th>
+                                    }
+                                    @if (hideId)
+                                    {
+                                        <th scope="col">Actions</th>
+                                    }
+                                </tr></thead>
+                                <tbody>
+                                    @foreach (var row in panel.Rows)
+                                    {
+                                        <tr>
+                                            @for (var column = hideId ? 1 : 0; column < row.Length; column++)
+                                            {
+                                                <td>
+                                                    @if (panel.Actions == "Product" && column == 1)
+                                                    {
+                                                        <img class="management-thumbnail" src="~/images/restaurant-product.png" alt="" loading="lazy">
+                                                    }
+                                                    @if (panel.Actions == "Product" && row[column] is bool availableProduct)
+                                                    {
+                                                        <span class="management-status @(!availableProduct ? "is-inactive" : "")">@ManagementDatabase.Format(row[column])</span>
+                                                    }
+                                                    else if (panel.Actions is "BusinessAdmin" or "Approval" && panel.Columns[column] == "Status" && row[column] is string businessStatus)
+                                                    {
+                                                        <span class="admin-business-status" data-status="@businessStatus">@businessStatus</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        @ManagementDatabase.Format(row[column])
+                                                    }
+                                                </td>
+                                            }
+                                            @if (panel.Actions == "Product")
+                                            {
+                                                <td>
+                                                    <details><summary>Edit product</summary><partial name="_ProductForm" model="row" /></details>
+                                                    <details class="management-editor">
+                                                        <summary>Set discount</summary>
+                                                        <form method="post" asp-action="Update" asp-route-role="partner" class="management-fields">
+                                                            <input type="hidden" name="target" value="@row[0]">
+                                                            <label>Discount (EGP)<input type="number" name="discount" min="0" step=".01" value="@Convert.ToString(row[4], System.Globalization.CultureInfo.InvariantCulture)" required></label>
+                                                            <button class="button button-primary" name="action" value="promotion">Save discount</button>
+                                                        </form>
+                                                    </details>
+                                                </td>
+                                            }
+                                            else if (hideId)
+                                            {
+                                                <td class='@(panel.Actions is "BusinessAdmin" or "Approval" ? "admin-business-actions" : null)'>
+                                                    <partial name="_AdminRow" model="(Model, panel.Actions!, row)" />
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    @if (isRider && selectedPanel < 0 && !isRatingBreakdown)
+                    {
+                        <footer class="card-action-line management-panel-footer">
+                            <a class="button button-primary" asp-action="Dashboard" asp-route-role="@Model.Role"
+                               asp-route-section="@riderSections[index]" asp-route-from="@Model.From.ToString("yyyy-MM-dd")"
+                               asp-route-to="@Model.To.ToString("yyyy-MM-dd")" aria-label="View @panel.Title.ToLowerInvariant()">@(isEarningsPreview ? "View daily earnings" : isHistoryPreview ? "View history" : "See more")</a>
+                        </footer>
+                    }
+                </section>
+                @if (riderOverview && index == 0)
+                {
+                    <section class="rider-performance management-wide" aria-labelledby="rider-performance-title">
+                        <div class="rider-performance-heading">
+                            <h2 id="rider-performance-title">Performance overview</h2>
+                            <form class="management-period rider-period" method="get" asp-action="Dashboard" asp-route-role="@Model.Role">
+                                <label>Report from<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></label>
+                                <label>Report to<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></label>
+                                <button class="button button-primary" type="submit">Apply dates</button>
+                            </form>
+                        </div>
+                        <div class="management-metrics">
+                            @for (var metricIndex = 0; metricIndex < Model.Metrics.Count; metricIndex++)
+                            {
+                                var metric = Model.Metrics[metricIndex];
+                                <div class="management-card management-metric">
+                                    <span class="local-icon icon-@metricIcons[metricIndex]" aria-hidden="true"></span>
+                                    <p>@(metricIndex == 1 ? "Earnings" : metric.Label)</p>
+                                    <strong>@(metricIndex == 1 ? "EGP " : "")@metric.Value</strong>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+
+            }
+        </div>
+        }
+    </main>
+</div>
+</body>
+</html>

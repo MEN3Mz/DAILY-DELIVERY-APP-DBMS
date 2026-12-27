@@ -1,0 +1,34 @@
+@using System.Globalization
+@using Frontend.ViewModels
+@model AdminChartModel
+@{
+    var max = Math.Max(1m, Model.Rows.Select(row => Math.Max(row.Value, row.Comparison ?? 0m)).DefaultIfEmpty().Max());
+    string Width(decimal value) => $"{(Math.Clamp(value / max, 0, 1) * 100).ToString("0.##", CultureInfo.InvariantCulture)}%";
+    string Value(decimal value) => Model.Currency ? $"EGP {value:N2}" : value.ToString("N0");
+}
+<section class="admin-card admin-chart" aria-label="@Model.Title">
+    <header><h2>@Model.Title</h2>@if (Model.ComparisonLabel is null) { <p>@Model.Unit</p> }</header>
+    @if (Model.Rows.Count == 0)
+    {
+        <partial name="_AdminEmptyState" model='("Nothing to chart yet", (string?)"Try a different reporting period.")' />
+    }
+    else
+    {
+        @if (Model.ComparisonLabel is not null) { <p class="admin-chart-legend"><span>@Model.Unit</span><span>@Model.ComparisonLabel</span></p> }
+        <ul>
+            @foreach (var row in Model.Rows)
+            {
+                <li>
+                    <span class="admin-chart-label">@row.Label</span>
+                    <div class="admin-chart-bars">
+                        <div><span class="admin-bar-track" aria-hidden="true"><span style="width: @Width(row.Value)"></span></span><strong>@Value(row.Value)</strong></div>
+                        @if (row.Comparison is decimal second)
+                        {
+                            <div><span class="admin-bar-track admin-bar-comparison" aria-hidden="true"><span style="width: @Width(second)"></span></span><strong>@Value(second)</strong></div>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</section>

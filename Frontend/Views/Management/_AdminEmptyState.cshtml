@@ -1,0 +1,6 @@
+@model (string Heading, string? Description)
+<div class="admin-empty" role="status">
+    <span class="local-icon icon-chart" aria-hidden="true"></span>
+    <strong>@Model.Heading</strong>
+    @if (Model.Description is not null) { <p>@Model.Description</p> }
+</div>

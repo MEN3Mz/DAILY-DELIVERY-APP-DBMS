@@ -1,0 +1,259 @@
+@using Frontend.ViewModels
+@model Frontend.ViewModels.CustomerPortalViewModel
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@(Model.Section == "Orders" ? "My orders" : Model.Section == "Favourites" ? "Favorites" : Model.Section) · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+    @if (Model.Section == "Orders")
+    {
+        <link rel="stylesheet" href="~/css/order-tracking.css" asp-append-version="true">
+    }
+</head>
+<body class="customer-page">
+    <partial name="~/Views/Customer/_CustomerHeader.cshtml" model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.Address, Model.CartQuantity)" />
+    <main>
+    <page-container class="cart-page portal-page @(Model.PersonalInformation is not null ? "account-overview-page" : Model.Section == "Orders" ? "orders-page" : "")">
+        <h1>@(Model.Section == "Orders" ? "My orders" : Model.Section == "Favourites" ? "Favorites" : Model.Section)</h1>
+        @if (Model.Notice is not null)
+        {
+            <p class="cart-notice" role="status">@Model.Notice</p>
+        }
+        @if (Model.Section == "Orders")
+        {
+            <p class="orders-intro">Track your deliveries and revisit your previous orders.</p>
+            <nav class="orders-tabs" aria-label="Order history">
+                <a href="#active-orders" data-orders-tab aria-current="location">Active orders (@Model.Orders.Count(order => !order.IsPast))</a>
+                <a href="#past-orders" data-orders-tab>Past orders (@Model.Orders.Count(order => order.IsPast))</a>
+            </nav>
+            foreach (var past in new[] { false, true })
+            {
+                var orders = Model.Orders.Where(order => order.IsPast == past).ToArray();
+                var group = past ? "past-orders" : "active-orders";
+                <section id="@group" class="orders-list" aria-label="@(past ? "Past orders" : "Active orders")">
+                    @if (orders.Length == 0)
+                    {
+                        <p class="market-empty">@(past ? "No past orders yet." : "No active orders right now.")</p>
+                    }
+                    @foreach (var order in orders)
+                    {
+                        var delivery = order.Deliveries.Count == 1 ? order.Deliveries[0] : null;
+                        var title = delivery?.Business ??
+                            (order.Deliveries.Count > 1 ? $"{order.Deliveries.Count} businesses" : $"Order #{order.Id}");
+                        var status = order.DisplayStatus;
+                        var reviewable = past ? order.Deliveries.FirstOrDefault(part => part.Status == "Delivered" &&
+                            (!part.HasFeedback || (part.Rider is not null && part.RiderRating is null))) : null;
+                        <article class="order-card tracking-card @(past ? "order-card-past" : "")">
+                            <header class="order-card-header">
+                                @if (delivery is not null)
+                                {
+                                    <partial name="_BusinessLogo" model="delivery.Business" />
+                                }
+                                else
+                                {
+                                    <span class="account-icon-tile"><span class="local-icon icon-package" aria-hidden="true"></span></span>
+                                }
+                                <div class="order-card-title">
+                                    <h2>@title</h2>
+                                    <p>@(title == $"Order #{order.Id}" ? "" : $"Order #{order.Id} · ")<time datetime="@order.PlacedAt.ToString("s")">@order.PlacedAt.ToString("d MMM yyyy, HH:mm")</time></p>
+                                    @if (!past && delivery?.EstimatedArrival is DateTime arrival)
+                                    {
+                                        <p class="order-arrival">Estimated arrival <time datetime="@arrival.ToString("s")">@arrival.ToString("d MMM, HH:mm")</time></p>
+                                    }
+                                </div>
+                                <div class="order-card-total">
+                                    <strong>EGP @order.Total.ToString("0.00")</strong>
+                                    <span class="order-status-pill" data-status="@(delivery?.Status ?? order.Status)">@status</span>
+                                </div>
+                            </header>
+                            @if (order.Deliveries.Count > 1)
+                            {
+                                <div class="order-card-progress order-multipart">
+                                    <partial name="_DeliveryCompletion" model="(order.DeliveredCount, order.Deliveries.Count)" />
+                                    <ul>
+                                        @foreach (var part in order.Deliveries)
+                                        {
+                                            <li>
+                                                <partial name="_BusinessLogo" model="part.Business" />
+                                                <div class="order-part-business">
+                                                    <strong>@part.Business</strong>
+                                                    @if (!past && part.EstimatedArrival is DateTime partArrival)
+                                                    {
+                                                        <p class="order-arrival">Estimated arrival <time datetime="@partArrival.ToString("s")">@partArrival.ToString("d MMM, HH:mm")</time></p>
+                                                    }
+                                                </div>
+                                                <span class="order-part-status" data-status="@part.Status">@part.DisplayStatus</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                            <div class="order-card-footer">
+                                <div class="card-action-line">
+                                    <a class="button @(past ? "tracking-secondary" : "button-primary")" asp-action="Track"
+                                       asp-route-orderId="@order.Id" asp-fragment="@(past ? "order-details" : null)">
+                                        <span class="local-icon @(past ? "icon-package" : "icon-pin")" aria-hidden="true"></span>
+                                        @(past ? "Order details" : "Track order")
+                                    </a>
+                                    @if (past && Model.Addresses.Count > 0)
+                                    {
+                                        <button type="button" class="button order-reorder" command="show-modal" commandfor="reorder-@order.Id"><span aria-hidden="true">↻</span> Reorder</button>
+                                    }
+                                    @if (reviewable is not null)
+                                    {
+                                        <a class="button button-primary" asp-action="Track" asp-route-orderId="@order.Id" asp-fragment="@($"delivery-review-{reviewable.Id}")">Review</a>
+                                    }
+                                </div>
+                            </div>
+                            @if (past && Model.Addresses.Count > 0)
+                            {
+                                <partial name="_ReorderDialog" model="(order, Model.Addresses, false)" />
+                            }
+                        </article>
+                    }
+                </section>
+            }
+            <script src="~/js/customer-orders.js" asp-append-version="true" defer></script>
+        }
+        else if (Model.Section == "Vouchers")
+        {
+            var cart = Model.VoucherCart;
+            var vouchers = cart?.Vouchers ?? [];
+            <div class="account-overview">
+                <partial name="_AccountProfileSidebar" model="Model.PersonalInformation" />
+                <div class="account-overview-content">
+                    <section class="account-section" aria-labelledby="available-vouchers-title">
+                        <header class="voucher-dialog-header account-voucher-heading">
+                            <div>
+                                <h2 id="available-vouchers-title">Available vouchers</h2>
+                                @if (vouchers.Count > 0)
+                                {
+                                    <p>@(Model.CartQuantity == 0 ? "Add items to your cart to use a voucher." : "Choose a voucher for your current cart.")</p>
+                                }
+                            </div>
+                        </header>
+                        @if (vouchers.Count == 0)
+                        {
+                            <div class="voucher-dialog-empty">
+                                <strong>No available vouchers</strong>
+                                <p>If you have a code, you can enter it in checkout.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <ul class="voucher-list account-voucher-list">
+                                @foreach (var voucher in vouchers)
+                                {
+                                    var canApply = cart!.CanUseVoucher(voucher);
+                                    var applied = canApply && cart.VoucherId == voucher.Id;
+                                    var status = applied ? "Applied to your cart" : canApply ? "Eligible" :
+                                        cart.CartQuantity == 0 ? "Add items to use this voucher" : "Unavailable for your current cart";
+                                    <li class="checkout-voucher-option account-voucher-option @(applied ? "is-applied" : "")">
+                                        <partial name="_VoucherTicket" model="(voucher.Code, voucher.IsPercentage, voucher.Amount, voucher.ExpiresAt, canApply ? (decimal?)voucher.Savings : null, status)" />
+                                        @if (applied)
+                                        {
+                                            <form method="post" asp-action="RemoveVoucher">
+                                                <button class="button market-toggle" type="submit" aria-label="Remove @voucher.Code from cart">Remove</button>
+                                            </form>
+                                        }
+                                        else if (canApply)
+                                        {
+                                            <form method="post" asp-action="ApplyVoucher">
+                                                <input type="hidden" name="voucherId" value="@voucher.Id">
+                                                <input type="hidden" name="cartId" value="@cart.CartId">
+                                                <button class="button button-primary" type="submit" aria-label="Apply @voucher.Code to cart">Apply to cart</button>
+                                            </form>
+                                        }
+                                        else if (cart.CartQuantity > 0)
+                                        {
+                                            <button class="button market-toggle" type="button" disabled>Apply to cart</button>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                </div>
+            </div>
+        }
+        else if (Model.Section == "Favourites")
+        {
+            <nav class="business-category-links" aria-label="Favorite items">
+                <a asp-action="Favourites" asp-route-tab="businesses" aria-current="@(Model.FavoriteTab == "businesses" ? "page" : null)">Businesses</a>
+                <a asp-action="Favourites" asp-route-tab="products" aria-current="@(Model.FavoriteTab == "products" ? "page" : null)">Products</a>
+                <a asp-action="Favourites" asp-route-tab="recommended" aria-current="@(Model.FavoriteTab == "recommended" ? "page" : null)">Recommended</a>
+            </nav>
+            if (Model.FavoriteTab == "businesses")
+            {
+                <h2>Favorite businesses</h2>
+                <p data-favorites-empty hidden="@(Model.FavoriteBusinesses.Count != 0)">No favorite businesses in your delivery area.</p>
+                <div class="market-grid favorites-grid">
+                    @foreach (var business in Model.FavoriteBusinesses)
+                    {
+                        <partial name="~/Views/Customer/_BusinessCard.cshtml" model="business" />
+                    }
+                </div>
+            }
+            else
+            {
+                var recommended = Model.FavoriteTab == "recommended";
+                var products = Model.Products.Where(item => item.IsRecommended == recommended).ToArray();
+                <section class="favorites-section">
+                    <h2>@(recommended ? "Recommended for you" : "Saved products")</h2>
+                    <p data-favorites-empty hidden="@(products.Length != 0)">@(recommended ? "No recommendations yet." : "No saved products yet.")</p>
+                    <div class="market-grid favorites-grid">
+                        @foreach (var item in products)
+                        {
+                            <article class="business-product" data-saved-card="@((!recommended).ToString().ToLowerInvariant())">
+                                <partial name="_BusinessImage" model='new BusinessImageModel(CustomerImages.Product(item.Name), "product-photo", item.IsPharmacy ? "cross" : "utensils")' />
+                                <div class="product-title-row">
+                                    <h3>@item.Name</h3>
+                                    @if (item.IsAvailable && Model.Address is not null)
+                                    {
+                                        <partial name="_FavoriteButton" model='new FavoriteButtonModel(item.ProductId, item.Name, item.IsFavorite, item.BusinessId, OnFavoritesPage: true)' />
+                                    }
+                                </div>
+                                <p>@item.Business</p>
+                                <p>EGP @item.Price.ToString("0.00")</p>
+                                @if (item.IsAvailable && Model.Address is not null)
+                                {
+                                    <form method="post" asp-controller="Customer" asp-action="AddToCart" asp-route-id="@item.BusinessId">
+                                        <input type="hidden" name="productId" value="@item.ProductId">
+                                        <input type="hidden" name="quantity" value="1">
+                                        <input type="hidden" name="returnToFavorites" value="true">
+                                        <input type="hidden" name="favoriteTab" value="@Model.FavoriteTab">
+                                        <button class="button button-primary">Add to cart</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <p>@(item.IsAvailable ? "Choose a delivery address to order." : "Currently unavailable")</p>
+                                }
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+        }
+        else if (Model.PersonalInformation is { } profile)
+        {
+            <partial name="_AccountOverview" model="profile" />
+            <script src="~/js/account-password.js" asp-append-version="true" defer></script>
+        }
+        else
+        {
+            <section class="cart-business portal-section">
+                <h2>Delivery preferences</h2>
+                <p>Active address: @(Model.Address ?? "No active address")</p>
+                <p>Choose a saved address from the Deliver to menu.</p>
+                <a asp-controller="CustomerAddress" asp-action="NewAddress">Add a new address</a>
+            </section>
+        }
+    </page-container>
+    </main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+@model Frontend.ViewModels.FavoriteButtonModel
+@{
+    var isProduct = Model.BusinessId.HasValue;
+    var action = isProduct ? "ToggleProductFavorite" : "ToggleFavorite";
+    var itemKey = $"{(isProduct ? "product" : "business")}-{Model.Id}";
+}
+<form class="favorite-form" method="post" asp-controller="Customer" asp-action="@action"
+      asp-route-id="@Model.BusinessId" asp-antiforgery="true" data-favorite-form="@itemKey">
+    <input type="hidden" name="@(isProduct ? "productId" : "businessId")" value="@Model.Id">
+    <input type="hidden" name="returnToFavorites" value="@Model.OnFavoritesPage.ToString().ToLowerInvariant()">
+    @if (Model.FromBusiness)
+    {
+        <input type="hidden" name="fromBusiness" value="true">
+    }
+    <button class="market-heart favorite-button" type="submit" aria-pressed="@Model.IsFavorite.ToString().ToLowerInvariant()"
+            aria-label="Favorite @Model.Name">
+        <partial name="_FavoriteHeart" />
+    </button>
+</form>

@@ -1,0 +1,54 @@
+@{
+    var isAdminLogin = ViewData["AdminLogin"] is true;
+    var isRegistration = ViewData["Registration"] is true;
+    var alternateRegistration = ViewData["AlternateRegistration"];
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+</head>
+<body class="account-page">
+    <header class="account-header">
+        <partial name="_Brand" model='"/login"' />
+        <span class="account-header-caption">Restaurants / Pharmacies</span>
+    </header>
+    <main class="account-main">
+        <div class="account-access">
+        <section class="account-card" aria-label="Account access">
+            <div class="account-card-body">
+            @if (!isAdminLogin)
+            {
+                <nav class="account-tabs" aria-label="Account access">
+                    <a href="~/login" data-account-switch="login" aria-controls="login-panel" aria-current="@(!isRegistration ? "page" : null)">Login</a>
+                    <a href="~/register" data-account-switch="register" aria-controls="register-panel" aria-current="@(isRegistration ? "page" : null)">Register</a>
+                </nav>
+            }
+            <div id="@(isRegistration ? "register-panel" : "login-panel")" aria-labelledby="@(isRegistration ? "register-title" : "login-title")">
+                @RenderBody()
+            </div>
+            @if (!isAdminLogin)
+            {
+                <div id="@(isRegistration ? "login-panel" : "register-panel")" aria-labelledby="@(isRegistration ? "login-title" : "register-title")" hidden>
+                    @if (isRegistration)
+                    {
+                        <partial name="_LoginForm" model="new Frontend.ViewModels.LoginViewModel()" />
+                    }
+                    else
+                    {
+                        <partial name="_RegisterForm" model="alternateRegistration" />
+                    }
+                </div>
+                <script src="~/js/account-tabs.js" asp-append-version="true" defer></script>
+            }
+            </div>
+            <footer class="account-footer">Daily · Restaurants and pharmacies</footer>
+        </section>
+        </div>
+    </main>
+</body>
+</html>

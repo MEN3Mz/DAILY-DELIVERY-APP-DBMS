@@ -1,0 +1,6 @@
+@model Frontend.ViewModels.CustomerPortalDelivery
+<div class="business-identity">
+    <partial name="_BusinessLogo" model="Model.Business" />
+    <div><strong>@Model.Business</strong><p>Suborder #@Model.Id</p></div>
+</div>
+<span class="order-part-status" data-status="@Model.Status">@Model.DisplayStatus</span>

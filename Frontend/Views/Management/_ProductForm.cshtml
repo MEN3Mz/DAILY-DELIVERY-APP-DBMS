@@ -1,0 +1,14 @@
+@model object?[]
+<form method="post" asp-action="Update" asp-route-role="partner" class="management-fields">
+    @if (Model[0] is int id)
+    {
+        <input type="hidden" name="target" value="@id">
+    }
+    <label>Product name<input name="name" value="@Model[1]" maxlength="100" required></label>
+    <label>Category<input name="category" value="@Model[2]" maxlength="50" required></label>
+    <label>Price (EGP)<input type="number" min=".01" step=".01" name="price"
+            value="@(Model[3] is decimal price ? price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "")" required></label>
+    <label>Description<textarea name="description" maxlength="255">@(Model[6] is string description ? description : "")</textarea></label>
+    <label>Availability<select name="available"><option value="true" selected="@(Model[5] is true)">Active</option><option value="false" selected="@(Model[5] is false)">Inactive</option></select></label>
+    <button class="button button-primary" name="action" value="save-product">Save product</button>
+</form>

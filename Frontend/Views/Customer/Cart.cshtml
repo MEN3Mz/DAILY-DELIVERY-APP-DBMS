@@ -1,0 +1,92 @@
+@using Frontend.ViewModels
+@model Frontend.ViewModels.CustomerCartViewModel
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cart · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+    <script src="~/js/cart-quantity.js" asp-append-version="true" defer></script>
+</head>
+<body class="customer-page">
+    <partial name="_CustomerHeader" model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.Address, Model.CartQuantity, IsCart: true)" />
+    <main>
+        <page-container class="cart-page shopping-cart">
+        <a class="button market-back-button" asp-action="Home">← Continue shopping</a>
+        <h1>Cart</h1>
+
+        @if (Frontend.ViewModels.CustomerNotices.ShouldDisplay(Model.Notice))
+        {
+            <p class="cart-notice" role="status">@Model.Notice</p>
+        }
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="market-empty">Your cart is empty.</div>
+        }
+        else
+        {
+            <div class="cart-layout">
+                <div class="cart-groups">
+                    @foreach (var group in Model.Items.GroupBy(item => (item.BusinessId, item.BusinessName)))
+                    {
+                        <section class="cart-business" aria-labelledby="cart-business-@group.Key.BusinessId">
+                            <h2 id="cart-business-@group.Key.BusinessId"><partial name="_BusinessLogo" model="group.Key.BusinessName" /> @group.Key.BusinessName</h2>
+                            <ul class="cart-items">
+                                @foreach (var item in group)
+                                {
+                                    <li class="cart-item">
+                                        <div class="cart-product">
+                                            <partial name="_BusinessImage" model='new BusinessImageModel(CustomerImages.Product(item.ProductName), "cart-product-photo", item.IsPharmacy ? "cross" : "utensils")' />
+                                            <div>
+                                            <h3>@item.ProductName</h3>
+                                            <partial name="_CartItemNote" model="new CustomerCartNoteViewModel(item)" />
+                                            @if (!item.IsAvailable)
+                                            {
+                                                <p class="cart-unavailable">Currently unavailable</p>
+                                            }
+                                            </div>
+                                        </div>
+                                        <dl class="cart-item-prices">
+                                            <div>
+                                                <dt>Unit price</dt>
+                                                <dd>EGP @item.UnitPrice.ToString("0.00")</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Item total</dt>
+                                                <dd><strong>EGP @item.LineTotal.ToString("0.00")</strong></dd>
+                                            </div>
+                                        </dl>
+                                        <div class="cart-item-actions">
+                                            <partial name="_CartQuantity"
+                                                     model="new Frontend.ViewModels.CustomerCartQuantityViewModel(item.ProductId, item.ProductName, item.Quantity, item.IsAvailable)" />
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                </div>
+                <section class="cart-summary" aria-labelledby="cart-summary-title">
+                    <h2 id="cart-summary-title">Summary</h2>
+                    <dl>
+                        <div>
+                            <dt>Items</dt>
+                            <dd>@Model.CartQuantity</dd>
+                        </div>
+                        <div>
+                            <dt>Subtotal</dt>
+                            <dd><strong>EGP @Model.Subtotal.ToString("0.00")</strong></dd>
+                        </div>
+                    </dl>
+                    <a class="button button-primary cart-checkout-link" asp-controller="Customer" asp-action="Checkout">Checkout</a>
+                </section>
+            </div>
+        }
+        </page-container>
+    </main>
+</body>
+</html>

@@ -1,0 +1,15 @@
+@using Frontend.ViewModels
+@model (string Title, string? Description, AdminModalModel? Action)
+<header class="admin-page-header">
+    <div>
+        <h1>@Model.Title</h1>
+        @if (Model.Description is not null) { <p>@Model.Description</p> }
+    </div>
+    @if (Model.Action is { } action)
+    {
+        <button class="admin-button admin-primary" type="button" command="show-modal" commandfor="@action.Id">
+            <span aria-hidden="true">＋</span> @action.Confirm
+        </button>
+        <partial name="_AdminFormModal" model="action" />
+    }
+</header>

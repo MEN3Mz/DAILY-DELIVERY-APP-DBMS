@@ -1,0 +1,15 @@
+@model (string Id, string Label)
+<fieldset class="review-rating">
+    <legend>@Model.Label</legend>
+    <div class="review-stars">
+        @for (var stars = 1; stars <= 5; stars++)
+        {
+            var inputId = $"{Model.Id}-{stars}";
+            <input type="radio" class="market-sr-only" id="@inputId" name="rating" value="@stars" required>
+            <label for="@inputId">
+                <span aria-hidden="true">★</span>
+                <span class="market-sr-only">@stars @(stars == 1 ? "star" : "stars")</span>
+            </label>
+        }
+    </div>
+</fieldset>

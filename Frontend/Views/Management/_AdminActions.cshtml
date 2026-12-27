@@ -1,0 +1,75 @@
+@using Frontend.ViewModels
+@model (ManagementViewModel Page, string Kind, object?[] Row, int PanelIndex)
+@{
+    var row = Model.Row;
+    var name = Convert.ToString(row[1]) ?? "";
+    var actions = new List<(AdminModalModel Modal, string Label, string Tone, string? Icon)>();
+    var canApprove = Model.Kind == "Approval" || (Model.Kind == "BusinessAdmin" && row[4] is "Pending");
+    if (canApprove)
+    {
+        actions.Add((new(Model.Page, "reject", $"Reject {name}?", "Confirm rejection",
+            "The application will be marked rejected.", row, true, Model.PanelIndex), "Reject", "danger", null));
+    }
+    else if (Model.Kind == "BusinessAdmin" && row[4] is "Active")
+    {
+        actions.Add((new(Model.Page, "suspend", $"Suspend {name}?", "Confirm suspension",
+            "This business will be suspended. Enter the reason for the suspension.", row, true), "Suspend", "danger", null));
+    }
+    else if (Model.Kind == "BusinessAdmin" && row[4] is "Suspended" && Model.Page.IsSuperAdmin)
+    {
+        actions.Add((new(Model.Page, "reinstate", $"Reinstate {name}?", "Reinstate",
+            "This will return the business to active status.", row), "Reinstate", "positive", null));
+    }
+    else if (Model.Kind == "Zones" && Model.Page.IsSuperAdmin)
+    {
+        actions.Add((new(Model.Page, "zone-fee", $"Edit delivery fee for {name}", "Save fee", Row: row), "Edit fee", "secondary", "edit"));
+    }
+    else if (Model.Kind == "Admins" && Model.Page.IsSuperAdmin && row[2] is "Zone Admin")
+    {
+        actions.Add((new(Model.Page, "assign-zone", $"Change zone for {name}", "Confirm assignment", Row: row), "Change zone", "secondary", "pin"));
+    }
+    else if (Model.Kind == "Customers")
+    {
+        var account = row[5] is string username ? $"{name} (@{username})" : name;
+        if (row[2] is "Blacklisted")
+        {
+            if (row[7] is true)
+                actions.Add((new(Model.Page, "lift-blacklist", $"Lift blacklist for {account}?", "Lift blacklist",
+                    "The customer will regain access to their account.", row), "Lift blacklist", "positive", null));
+        }
+        else
+        {
+            actions.Add((new(Model.Page, "voucher", $"Issue voucher to {account}", "Issue voucher",
+                "Set the code, discount and expiration for this customer.", row), "Issue voucher", "secondary", "ticket"));
+            actions.Add((new(Model.Page, "blacklist", $"Blacklist {account}?", "Confirm blacklist",
+                "The customer will be blocked from signing in. The reason will be saved in the blacklist record.", row, true), "Blacklist", "danger", null));
+        }
+    }
+}
+@if (!canApprove && actions.Count == 0)
+{
+    <span class="admin-no-action" aria-label="No available actions">—</span>
+}
+else
+{
+    <div class="admin-row-actions">
+        @if (canApprove)
+        {
+            <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)'>
+                <input type="hidden" name="target" value="@row[0]">
+                <button class="admin-button admin-positive" name="action" value="approve">Approve</button>
+            </form>
+        }
+        @foreach (var (modal, label, tone, icon) in actions)
+        {
+            <button type="button" class="admin-button admin-@tone" command="show-modal" commandfor="@modal.Id">
+                @if (icon is not null) { <span class="local-icon icon-@icon" aria-hidden="true"></span> }
+                @label
+            </button>
+        }
+    </div>
+    @foreach (var (modal, _, _, _) in actions)
+    {
+        <partial name="_AdminFormModal" model="modal" />
+    }
+}

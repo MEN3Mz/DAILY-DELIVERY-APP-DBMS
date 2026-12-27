@@ -1,0 +1,340 @@
+@using Frontend.Data
+@using Frontend.ViewModels
+@using System.Globalization
+@model ManagementViewModel
+@{
+    var business = Model.Panels[0].Rows.FirstOrDefault();
+    var phones = Model.Panels[1].Rows;
+    var products = Model.Panels[2].Rows;
+    var sales = Model.Panels[3];
+    var feedback = Model.Panels[4];
+    var reviews = feedback.Rows.FirstOrDefault();
+    var hasReviews = reviews is not null && Convert.ToInt64(reviews[1]) > 0;
+    var businessName = business?[0]?.ToString() ?? Model.Name;
+    var website = business?[6]?.ToString();
+    const string websitePrefix = "https://";
+    if (website?.StartsWith(websitePrefix + "www.", StringComparison.OrdinalIgnoreCase) == true)
+    {
+        website = website[websitePrefix.Length..];
+    }
+    var sections = new[] { "profile", "phones", "products", "sales", "feedback" };
+    var section = ViewData["PartnerSection"] as string;
+    var overview = section is null;
+    var title = overview ? "Partner dashboard" : Model.Panels[Array.IndexOf(sections, section)].Title;
+    var icons = new[] { "store", "profile-phone", "profile-tag", "chart", "star" };
+    var categories = products.Select(row => row[2]?.ToString() ?? "").Where(value => value.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(value => value).ToArray();
+    var metrics = new[] {
+        ("Total products", products.Count.ToString(), "package"),
+        ("Active products", products.Count(row => row[5] is true).ToString(), "layers"),
+        ("Discounted products", products.Count(row => row[4] is decimal amount && amount > 0).ToString(), "profile-tag"),
+        ("Average rating", hasReviews ? ManagementDatabase.Format(reviews![0]) : "—", "star")
+    };
+    string Money(object? value) => $"EGP {Convert.ToDecimal(value):N2}";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@title · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <link rel="stylesheet" href="~/css/partner-dashboard.css" asp-append-version="true">
+    <script src="~/js/partner-dashboard.js" asp-append-version="true" defer></script>
+</head>
+<body class="partner-dashboard">
+<div class="partner-layout">
+    <aside class="partner-sidebar">
+        <partial name="_Brand" model='"/partner"' />
+        <div><strong>@businessName</strong><small>@Model.Name</small></div>
+        <nav aria-label="Partner workspace">
+            <a href="~/partner" aria-current="@(overview ? "page" : null)"><span class="local-icon icon-dashboard" aria-hidden="true"></span> Overview</a>
+            @for (var index = 0; index < sections.Length; index++)
+            {
+                if (sections[index] == "phones") { continue; }
+                <a asp-action="PartnerPage" asp-route-section="@sections[index]" aria-current="@(section == sections[index] ? "page" : null)"><span class="local-icon icon-@icons[index]" aria-hidden="true"></span> @Model.Panels[index].Title</a>
+            }
+        </nav>
+        <form method="post" asp-action="Logout" asp-route-role="partner">
+            <button type="submit" class="button"><span class="local-icon icon-logout" aria-hidden="true"></span> Log out</button>
+        </form>
+    </aside>
+    <main id="overview" aria-label="@title">
+        <section id="profile" class="partner-business" aria-label="Business profile">
+            <div class="partner-business-name">
+                <span class="partner-business-icon" aria-hidden="true"><span class="local-icon @(Equals(business?[1], "Pharmacy") ? "icon-cross" : "icon-store")"></span></span>
+                <div>
+                    <h2>@businessName</h2>
+                    @if (business is not null)
+                    {
+                        <p>@business[1] <span class="partner-status @(Equals(business[2], "Active") ? "is-active" : "")">@business[2]</span></p>
+                    }
+                </div>
+            </div>
+            @if (business is not null)
+            {
+                @if (phones.FirstOrDefault()?[0] is string mainPhone)
+                {
+                    <a class="partner-phone" href="tel:@mainPhone"><span class="local-icon icon-profile-phone" aria-hidden="true"></span> @mainPhone</a>
+                }
+                @if (section == "profile")
+                {
+                    <button type="button" class="button partner-light-button" data-open-dialog="edit-business"><span class="local-icon icon-edit" aria-hidden="true"></span> Edit business profile</button>
+                }
+                <dl class="partner-business-details">
+                    <div><dt>Opens</dt><dd>@ManagementDatabase.Format(business[4])</dd></div>
+                    <div><dt>Closes</dt><dd>@ManagementDatabase.Format(business[5])</dd></div>
+                    <div><dt>Active zone</dt><dd>@business[3]</dd></div>
+                </dl>
+                <div class="partner-storefront" aria-hidden="true">
+                    <span class="partner-storefront-shop"><span></span></span>
+                </div>
+                @if (business[7] is string reason && !string.IsNullOrWhiteSpace(reason))
+                {
+                    <p class="partner-business-reason">@reason</p>
+                }
+            }
+        </section>
+        @if (Model.Notice is not null)
+        {
+            <p class="partner-card" role="status">@Model.Notice</p>
+        }
+        @if ((overview || section == "profile") && (business is null || Equals(business[2], "Rejected")))
+        {
+            <section class="partner-card partner-registration" aria-labelledby="business-registration-title">
+                <partial name="_WorkspaceForms" model='(Model, "Business")' />
+            </section>
+        }
+        @if (overview)
+        {
+        <div class="partner-metrics">
+            @foreach (var (label, value, icon) in metrics)
+            {
+                <div class="partner-card partner-metric"><span class="local-icon icon-@icon" aria-hidden="true"></span><div><p>@label</p><strong>@value</strong></div></div>
+            }
+        </div>
+        }
+        @if (overview || section == "products")
+        {
+        <section id="products" class="partner-card">
+            <header class="partner-section-heading">
+                <h2>Products</h2>
+                @if (business is not null)
+                {
+                    <button type="button" class="button button-primary" data-open-dialog="product-new"><span aria-hidden="true">＋</span> Add product</button>
+                }
+            </header>
+            @if (products.Count > 0)
+            {
+                <div class="partner-filters" aria-label="Product filters">
+                    <label class="partner-search"><span class="local-icon icon-search" aria-hidden="true"></span><input type="search" aria-label="Search products" placeholder="Search products…" data-product-search></label>
+                    <select aria-label="Product category" data-product-category>
+                        <option value="">All categories</option>
+                        @foreach (var category in categories) { <option>@category</option> }
+                    </select>
+                    <select aria-label="Product status" data-product-status><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+                    <select aria-label="Sort products" data-product-sort><option value="newest">Sort: Newest</option><option value="name">Sort: Name</option><option value="price">Sort: Price</option></select>
+                </div>
+                <div class="partner-table-wrap">
+                    <table class="partner-table">
+                        <thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Discount</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                        <tbody data-product-rows>
+                        @foreach (var row in products.OrderByDescending(product => product[0]))
+                        {
+                            var name = row[1]?.ToString() ?? "";
+                            var active = row[5] is true;
+                            <tr data-product-id="@row[0]" data-name="@name" data-category="@row[2]" data-price="@Convert.ToString(row[3], CultureInfo.InvariantCulture)" data-status="@(active ? "active" : "inactive")">
+                                <th scope="row"><div class="partner-product"><partial name="_BusinessImage" model='new BusinessImageModel(CustomerImages.Product(name), "partner-product-image", "package")' /><span>@name</span></div></th>
+                                <td>@row[2]</td><td>@Money(row[3])</td><td>@Money(row[4])</td>
+                                <td><span class="partner-status @(active ? "is-active" : "")">@(active ? "Active" : "Inactive")</span></td>
+                                <td><div class="partner-row-actions">
+                                    <button type="button" class="button partner-outline" data-open-dialog="product-@row[0]"><span class="local-icon icon-edit" aria-hidden="true"></span> Edit</button>
+                                    <button type="button" class="button partner-outline" data-open-dialog="discount-@row[0]"><span class="local-icon icon-profile-tag" aria-hidden="true"></span> Set discount</button>
+                                    <form method="post" asp-action="Update" asp-route-role="partner" asp-route-section="@(section)">
+                                        <input type="hidden" name="target" value="@row[0]">
+                                        <input type="hidden" name="available" value="@(active ? "false" : "true")">
+                                        <button class="button partner-outline @(active ? "partner-danger" : "")" name="action" value="product-availability"><span class="local-icon icon-power" aria-hidden="true"></span> @(active ? "Deactivate" : "Activate")</button>
+                                    </form>
+                                </div></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <p hidden data-no-results role="status">No products match these filters.</p>
+            }
+            else
+            {
+                <p>No products yet.</p>
+            }
+        </section>
+        }
+        @if (overview || section is "sales" or "feedback")
+        {
+        <div class="@(overview ? "partner-reports" : null)">
+            @if (overview || section == "sales")
+            {
+            <section id="sales" class="partner-card">
+                <header class="partner-section-heading">
+                    <h2>Sales by product</h2>
+                    <div class="partner-report-controls">
+                        @if (Context.Request.Query.ContainsKey("from") || Context.Request.Query.ContainsKey("to"))
+                        {
+                            <span class="partner-report-range">
+                                <time datetime="@Model.From.ToString("yyyy-MM-dd")">@Model.From.ToString("d MMM yyyy")</time>
+                                <span>to</span>
+                                <time datetime="@Model.To.ToString("yyyy-MM-dd")">@Model.To.ToString("d MMM yyyy")</time>
+                            </span>
+                        }
+                        <button type="button" class="button partner-outline" command="show-modal" commandfor="partner-report-dates">
+                            <span class="local-icon icon-clock" aria-hidden="true"></span> Report dates
+                        </button>
+                    </div>
+                </header>
+                @if (sales.Rows.Count == 0)
+                {
+                    <div class="partner-empty"><span class="local-icon icon-chart" aria-hidden="true"></span><strong>No sales for this period</strong><p>Product sales will appear here once customers place orders.</p></div>
+                }
+                else
+                {
+                    <div class="partner-table-wrap"><table class="partner-table"><thead><tr>@foreach (var column in sales.Columns) { <th scope="col">@column</th> }</tr></thead>
+                    <tbody>@foreach (var row in sales.Rows) { <tr><th scope="row">@row[0]</th><td>@row[1]</td><td>@Money(row[2])</td></tr> }</tbody></table></div>
+                }
+            </section>
+            }
+            @if (overview || section == "feedback")
+            {
+            <section id="feedback" class="partner-card">
+                <h2>Customer feedback</h2>
+                @if (!hasReviews)
+                {
+                    <div class="partner-empty"><span class="local-icon icon-star" aria-hidden="true"></span><strong>No customer feedback yet</strong><p>Ratings and reviews will appear after customers review completed orders.</p></div>
+                }
+                else
+                {
+                    var rating = Convert.ToDecimal(reviews![0]);
+                    var totalReviews = Convert.ToInt64(reviews[1]);
+                    var fill = (Math.Clamp(rating, 0m, 5m) * 20m).ToString(CultureInfo.InvariantCulture) + "%";
+                    <p class="partner-rating-summary">
+                        <span class="partner-average-stars" role="img" aria-label="Average rating @ManagementDatabase.Format(rating) out of 5"
+                              style="--rating-fill: @fill">
+                            <span aria-hidden="true">★★★★★</span><span aria-hidden="true">★★★★★</span>
+                        </span>
+                        <span>@totalReviews @(totalReviews == 1 ? "review" : "reviews")</span>
+                    </p>
+                    <dl class="partner-rating" aria-label="Reviews by star rating">
+                        @for (var index = 2; index < reviews.Length; index++)
+                        {
+                            var count = Convert.ToInt64(reviews[index]);
+                            var barWidth = (count * 100m / totalReviews).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+                            <div>
+                                <dt class="partner-rating-stars"><span role="img" aria-label="@feedback.Columns[index]">@(new string('★', 7 - index))</span></dt>
+                                <dd>
+                                    <span class="partner-rating-track" aria-hidden="true"><span style="--rating-share: @barWidth"></span></span>
+                                    <span class="partner-rating-count">@count</span>
+                                </dd>
+                            </div>
+                        }
+                    </dl>
+
+                }
+            </section>
+            }
+        </div>
+        }
+        @if (section == "profile")
+        {
+        <section id="phones" class="partner-card">
+            <header class="partner-section-heading"><h2>Business phone numbers</h2>
+                @if (business is not null) { <button type="button" class="button partner-outline" data-open-dialog="add-business-phone">Add phone number</button> }
+            </header>
+            @if (phones.Count == 0) { <p>No phone numbers on file.</p> }
+            else
+            {
+                <ul class="partner-phone-list">
+                    @for (var index = 0; index < phones.Count; index++)
+                    {
+                        var number = phones[index][0]?.ToString()?.Trim();
+                        <li class="partner-phone-card">
+                            <a href="tel:@number"><span class="local-icon icon-profile-phone" aria-hidden="true"></span> @number</a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        }
+    </main>
+    @if (overview || section == "sales")
+    {
+        <dialog id="partner-report-dates" class="partner-drawer partner-report-dialog" aria-labelledby="partner-report-dates-title">
+            <header class="partner-section-heading">
+                <h2 id="partner-report-dates-title">Report dates</h2>
+                <button type="button" class="partner-close" command="close" commandfor="partner-report-dates" aria-label="Close">×</button>
+            </header>
+            <form method="get" asp-action="@(overview ? "Dashboard" : "PartnerPage")" asp-route-role="@(overview ? "partner" : null)" asp-route-section="@(section)" class="partner-form">
+                <div class="partner-form-row">
+                    <label>Report from<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required></label>
+                    <label>Report to<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required></label>
+                </div>
+                <footer>
+                    <button type="button" class="button partner-outline" command="close" commandfor="partner-report-dates">Cancel</button>
+                    <button class="button button-primary" type="submit">Apply dates</button>
+                </footer>
+            </form>
+        </dialog>
+    }
+    <div class="partner-editor-rail">
+@if (business is not null)
+{
+    @if (section == "profile")
+    {
+    <dialog id="edit-business" class="partner-drawer" aria-labelledby="edit-business-title">
+        <header class="partner-section-heading"><h2 id="edit-business-title">Edit business profile</h2><button type="button" class="partner-close" data-close-dialog aria-label="Close">×</button></header>
+        <form method="post" asp-action="Update" asp-route-role="partner" asp-route-section="@(section)" class="partner-form">
+            <label>Opening time<input name="opening" type="time" value="@ManagementDatabase.Format(business[4])"></label>
+            <label>Closing time<input name="closing" type="time" value="@ManagementDatabase.Format(business[5])"></label>
+            <label>Website<input name="website" type="text" inputmode="url" placeholder="www.example.com" maxlength="255" value="@website"></label>
+            <footer><button type="button" class="button partner-outline" data-close-dialog>Cancel</button><button class="button button-primary" name="action" value="edit-business">Save changes</button></footer>
+        </form>
+    </dialog>
+    }
+    @if (section == "profile")
+    {
+    var phoneError = TempData["AddBusinessPhoneError"] as string;
+    var enteredPhone = TempData["AddBusinessPhoneValue"] as string;
+    <dialog id="add-business-phone" class="partner-drawer" aria-labelledby="add-business-phone-title" data-reopen-editor="@(phoneError is not null ? "true" : null)">
+        <header class="partner-section-heading"><h2 id="add-business-phone-title">Add phone number</h2><button type="button" class="partner-close" data-close-dialog aria-label="Close">×</button></header>
+        <form method="post" asp-action="Update" asp-route-role="partner" asp-route-section="@(section)" class="partner-form">
+            <label>Phone number<input name="phone" value="@enteredPhone" type="tel" inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" placeholder="11 digits"
+                 aria-invalid="@(phoneError is not null ? "true" : null)" aria-describedby="@(phoneError is not null ? "business-phone-error" : null)" required></label>
+            @if (phoneError is not null)
+            {
+                <p id="business-phone-error" class="partner-field-error" role="alert">@phoneError</p>
+            }
+            <footer><button type="button" class="button partner-outline" data-close-dialog>Cancel</button><button class="button button-primary" name="action" value="add-business-phone">Add phone number</button></footer>
+        </form>
+    </dialog>
+    }
+    @if (overview || section == "products")
+    {
+    <partial name="_PartnerProductDrawer" model='(new object?[] { null, "", "", null, null, true, "" }, categories)' />
+    @foreach (var row in products)
+    {
+        <partial name="_PartnerProductDrawer" model="(row, categories)" />
+        <dialog id="discount-@row[0]" class="partner-drawer" aria-labelledby="discount-title-@row[0]">
+            <header class="partner-section-heading"><h2 id="discount-title-@row[0]">Set discount</h2><button type="button" class="partner-close" data-close-dialog aria-label="Close">×</button></header>
+            <form method="post" asp-action="Update" asp-route-role="partner" asp-route-section="@(section)" class="partner-form">
+                <input type="hidden" name="target" value="@row[0]">
+                <p>@row[1]</p>
+                <label>Discount (EGP)<input type="number" name="discount" min="0" step=".01" value="@Convert.ToString(row[4], CultureInfo.InvariantCulture)" required></label>
+                <footer><button type="button" class="button partner-outline" data-close-dialog>Cancel</button><button class="button button-primary" name="action" value="promotion">Save discount</button></footer>
+            </form>
+        </dialog>
+    }
+    }
+}
+    </div>
+</div>
+</body>
+</html>

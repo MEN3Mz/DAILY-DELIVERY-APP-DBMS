@@ -1,0 +1,61 @@
+@model Frontend.ViewModels.RegistrationViewModel
+<h1 id="register-title">Create an account</h1>
+<p class="account-description">Register for a Daily account.</p>
+<form method="post" action="@Url.Content("~/register")" asp-antiforgery="true" id="registration-form">
+    @if (ViewData["Registration"] is true)
+    {
+        <div asp-validation-summary="All" class="account-errors" role="alert"></div>
+    }
+    @if (Model.Notice is not null)
+    {
+        <p class="account-feedback" role="status">@Model.Notice</p>
+    }
+    <div class="registration-grid">
+        <div><label asp-for="Input.FirstName">First name</label><input asp-for="Input.FirstName" autocomplete="given-name" maxlength="30" required></div>
+        <div><label asp-for="Input.MiddleName">Middle name (optional)</label><input asp-for="Input.MiddleName" autocomplete="additional-name" maxlength="30"></div>
+        <div><label asp-for="Input.LastName">Last name</label><input asp-for="Input.LastName" autocomplete="family-name" maxlength="30" required></div>
+        <div><label asp-for="Input.Email">Email address</label><input asp-for="Input.Email" autocomplete="email" placeholder="you@example.com" maxlength="100" required></div>
+        <div><label asp-for="Input.Username">Username</label><input asp-for="Input.Username" autocomplete="username" maxlength="30" required></div>
+        <div><label asp-for="Input.Phone"></label><input asp-for="Input.Phone" type="tel" autocomplete="tel-national"
+                 inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" placeholder="11 digits" required></div>
+        <div><label asp-for="Input.DateOfBirth"></label><input asp-for="Input.DateOfBirth" type="date" autocomplete="bday"
+                 max="@DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" required></div>
+        <div><label asp-for="Input.Password">Password</label><input asp-for="Input.Password" autocomplete="new-password" placeholder="Create a password" maxlength="30" required></div>
+        <div><label asp-for="Input.ConfirmPassword">Confirm password</label><input asp-for="Input.ConfirmPassword" autocomplete="new-password" placeholder="Re-enter your password" maxlength="30" required></div>
+    </div>
+    <fieldset class="account-type">
+        <legend>Account type</legend>
+        <div class="account-options">
+            @foreach (var (role, label) in new[] { ("customer", "Customer"), ("partner", "Partner"), ("rider", "Rider") })
+            {
+                <label class="account-option">
+                    <input type="radio" name="role" value="@role" checked="@(role == Model.Role)" aria-controls="rider-fields" required>
+                    <span>@label</span>
+                </label>
+            }
+        </div>
+    </fieldset>
+    <fieldset id="rider-fields" class="rider-fields" hidden="@(Model.Role != "rider")" disabled="@(Model.Role != "rider")">
+        <legend>Rider details</legend>
+        <div><label asp-for="Input.VehicleType">Vehicle type</label><input asp-for="Input.VehicleType" maxlength="30" required></div>
+        <div><label asp-for="Input.PlateNumber">Plate number</label><input asp-for="Input.PlateNumber" maxlength="15" required></div>
+        <div><label asp-for="Input.LicenseNumber">License number</label><input asp-for="Input.LicenseNumber" maxlength="20" required></div>
+        <div>
+            <label asp-for="Input.Zone">Zone</label>
+            <select asp-for="Input.Zone" aria-describedby="@(Model.ZoneHint is null ? null : "zone-hint")" required>
+                <option value="">Select a zone</option>
+                @foreach (var zone in Model.Zones)
+                {
+                    <option value="@zone.Id">@zone.Name</option>
+                }
+            </select>
+            @if (Model.ZoneHint is not null)
+            {
+                <p class="field-hint" id="zone-hint">@Model.ZoneHint</p>
+            }
+        </div>
+    </fieldset>
+    <button class="button button-primary" type="submit">Register</button>
+</form>
+<p class="account-switch">Already have an account? <a href="~/login" data-account-switch="login">Login</a></p>
+<script src="~/js/registration.js" asp-append-version="true" defer></script>

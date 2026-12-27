@@ -1,0 +1,58 @@
+@model (Frontend.ViewModels.ManagementViewModel Page, string Kind)
+@if (Model.Kind == "Zones" && Model.Page.IsSuperAdmin)
+{
+    <details class="management-editor"><summary class="button button-primary">Add zone</summary>
+        <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-fields">
+            <label>Zone name<input name="category" maxlength="50" required></label>
+            <label>Delivery fee (EGP)<input type="number" name="price" min="0" step=".01" required></label>
+            <button class="button button-primary" name="action" value="create-zone">Create zone</button>
+        </form>
+    </details>
+}
+else if (Model.Kind == "Admins" && Model.Page.IsSuperAdmin)
+{
+    <details class="management-editor"><summary class="button button-primary">Add administrator</summary>
+        <form method="post" asp-action="Update" asp-route-role="admin" asp-route-section='@(ViewData["AdminSection"] as string)' class="management-fields">
+            <label>First name<input name="Options.FirstName" maxlength="30" required></label>
+            <label>Last name<input name="Options.LastName" maxlength="30" required></label>
+            <label>Username<input name="Options.Username" maxlength="30" required></label>
+            <label>Email address<input name="Options.Email" type="email" maxlength="100" required></label>
+            <label>Password<input name="Options.Password" type="password" autocomplete="new-password" maxlength="30" required></label>
+            <label>Role<select name="Options.Type"><option>Zone Admin</option><option>Super Admin</option></select></label>
+            <label>Zone<select name="Options.ZoneId"><option value="">No zone</option>
+                @foreach (var zone in Model.Page.Zones) { <option value="@zone.Id">@zone.Name</option> }
+            </select></label>
+            <button class="button button-primary" name="action" value="create-admin">Create administrator</button>
+        </form>
+    </details>
+}
+else if (Model.Kind == "Business")
+{
+    <header class="partner-registration-heading">
+        <span class="partner-registration-icon local-icon icon-store" aria-hidden="true"></span>
+        <div>
+            <h1 id="business-registration-title">Register your business</h1>
+        </div>
+    </header>
+    <form method="post" asp-action="Update" asp-route-role="partner" asp-route-section='@(ViewData["PartnerSection"] as string)' class="partner-registration-form">
+        <div class="partner-registration-fields">
+            <label>Business name<input name="name" maxlength="100" required></label>
+            <label>Business type<select name="Options.Type"><option>Restaurant</option><option>Pharmacy</option></select></label>
+            <label>Zone<select name="Options.ZoneId" required><option value="">Choose zone</option>
+                @foreach (var zone in Model.Page.Zones) { <option value="@zone.Id">@zone.Name</option> }
+            </select></label>
+            <label>Cuisine or pharmacy type<input name="category" maxlength="50" required></label>
+            <label>Food category (restaurants only)<input name="Options.FoodCategory" maxlength="50"></label>
+            <label>Description<textarea name="description" maxlength="255" rows="2"></textarea></label>
+            <label>Opening time<input name="opening" type="time" required></label>
+            <label>Closing time<input name="closing" type="time" required></label>
+            <label>Expected delivery (minutes)<input name="Options.DeliveryMinutes" type="number" min="1" required></label>
+        </div>
+        <fieldset class="partner-registration-contact">
+            <legend>Contact information</legend>
+            <label>Phone number (optional)<input name="phone" inputmode="numeric" pattern="[0-9]{11}" maxlength="11"></label>
+            <label>Website (optional)<input name="website" type="text" inputmode="url" placeholder="www.example.com" maxlength="255"></label>
+        </fieldset>
+        <footer><button class="button button-primary" name="action" value="register-business">Submit for approval</button></footer>
+    </form>
+}

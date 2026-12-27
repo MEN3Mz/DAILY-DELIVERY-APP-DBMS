@@ -1,0 +1,29 @@
+@using Frontend.ViewModels
+@using System.Globalization
+@model (object?[] Product, string[] Categories)
+@{
+    var row = Model.Product;
+    var isEditing = row[0] is int;
+    var key = row[0]?.ToString() ?? "new";
+    var name = row[1]?.ToString() ?? "";
+}
+<dialog id="product-@key" class="partner-drawer" aria-labelledby="product-title-@key">
+    <header class="partner-section-heading"><h2 id="product-title-@key">@(isEditing ? "Edit product" : "Add product")</h2><button type="button" class="partner-close" data-close-dialog aria-label="Close">×</button></header>
+    @if (isEditing)
+    {
+        <div class="partner-editor-intro"><partial name="_BusinessImage" model='new BusinessImageModel(CustomerImages.Product(name), "partner-product-image", "package")' /><p>Update product details and availability.</p></div>
+    }
+    <form method="post" asp-action="Update" asp-route-role="partner" asp-route-section='@(ViewData["PartnerSection"] as string)' class="partner-form">
+        @if (isEditing) { <input type="hidden" name="target" value="@row[0]"> }
+        <label>Product name<input name="name" value="@name" maxlength="100" required></label>
+        <label>Category<input name="category" value="@row[2]" maxlength="50" list="categories-@key" required></label>
+        <datalist id="categories-@key">@foreach (var category in Model.Categories) { <option value="@category"></option> }</datalist>
+        <div class="partner-form-row">
+            <label>Price (EGP)<input name="price" type="number" min=".01" step=".01" value="@Convert.ToString(row[3], CultureInfo.InvariantCulture)" required></label>
+            @if (isEditing) { <label>Discount (EGP)<input value="@Convert.ToString(row[4], CultureInfo.InvariantCulture)" title="Use Set discount in the product table to change this amount." readonly></label> }
+        </div>
+        <label>Description<textarea name="description" maxlength="255" rows="3">@row[6]</textarea></label>
+        <label>Availability<select name="available"><option value="true" selected="@(row[5] is true)">Active</option><option value="false" selected="@(row[5] is false)">Inactive</option></select></label>
+        <footer><button type="button" class="button partner-outline" data-close-dialog>Cancel</button><button class="button button-primary" name="action" value="save-product">@(isEditing ? "Save changes" : "Add product")</button></footer>
+    </form>
+</dialog>

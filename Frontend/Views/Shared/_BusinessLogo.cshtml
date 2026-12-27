@@ -1,0 +1,17 @@
+@model string
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Host
+@{
+    var initials = string.Concat(Model.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Where(word => char.IsLetterOrDigit(word[0])).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+    var slug = Frontend.ViewModels.CustomerImages.LogoSlug(Model);
+    var logo = new[] { "webp", "png", "svg", "jpg" }
+        .Select(ext => $"images/logos/{slug}.{ext}")
+        .FirstOrDefault(path => Host.WebRootFileProvider.GetFileInfo(path).Exists);
+}
+<span class="business-identity-logo" aria-hidden="true">
+    <span class="business-logo-initials">@initials</span>
+    @if (logo is not null)
+    {
+        <img data-business-logo src="@($"~/{logo}")" asp-append-version="true" alt="" width="48" height="48">
+    }
+</span>

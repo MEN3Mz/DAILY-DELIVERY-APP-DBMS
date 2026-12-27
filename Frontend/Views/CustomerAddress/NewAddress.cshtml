@@ -1,0 +1,78 @@
+@model Frontend.ViewModels.CustomerNewAddressViewModel
+@{
+    var backController = Model.ReturnTo is "addresses" or "payment-methods" ? "CustomerAddress" : "Customer";
+    var backAction = Model.ReturnTo switch
+    {
+        "cart" => "Cart",
+        "checkout" => "Checkout",
+        "addresses" => "Addresses",
+        "payment-methods" => "PaymentMethods",
+        _ => "Home"
+    };
+    var backLabel = Model.ReturnTo switch
+    {
+        "cart" => "Back to cart",
+        "checkout" => "Back to checkout",
+        "addresses" => "Back to saved addresses",
+        "payment-methods" => "Back to payment methods",
+        _ => "Back to home"
+    };
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Add a new address · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+</head>
+<body class="customer-page">
+    <partial name="~/Views/Customer/_CustomerHeader.cshtml"
+             model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.Address, Model.CartQuantity, AddressReturnTo: Model.ReturnTo)" />
+    <main class="market-wrap cart-page checkout-page">
+        <a class="button market-back-button" asp-controller="@backController" asp-action="@backAction">← @backLabel</a>
+        <h1>Add a new address</h1>
+        @if (Frontend.ViewModels.CustomerNotices.ShouldDisplay(Model.Notice))
+        {
+            <p class="cart-notice" role="status">@Model.Notice</p>
+        }
+        <section id="new-address" class="cart-summary" aria-label="New delivery address">
+            <p>This address will become your active delivery address.</p>
+            @if (Model.Zones.Count == 0)
+            {
+                <p class="cart-notice" role="status">There are no delivery zones available right now.</p>
+            }
+            else
+            {
+                <form method="post" asp-controller="CustomerAddress" asp-action="AddAddress"
+                      asp-antiforgery="true" class="checkout-payment-form">
+                    <input type="hidden" name="returnTo" value="@Model.ReturnTo">
+                    <div asp-validation-summary="ModelOnly" role="status" class="cart-notice"></div>
+                    <div class="checkout-voucher-form">
+                        <label asp-for="Input.Description"></label>
+                        <input asp-for="Input.Description" class="customer-address-input" maxlength="150"
+                               autocomplete="street-address" required aria-describedby="delivery-address-error">
+                        <span asp-validation-for="Input.Description" id="delivery-address-error"></span>
+                    </div>
+                    <div class="checkout-voucher-form">
+                        <label asp-for="Input.ZoneId"></label>
+                        <div>
+                            <select asp-for="Input.ZoneId" required aria-describedby="delivery-zone-error">
+                                <option value="">Choose a delivery zone</option>
+                                @foreach (var zone in Model.Zones)
+                                {
+                                    <option value="@zone.Id">@zone.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <span asp-validation-for="Input.ZoneId" id="delivery-zone-error"></span>
+                    </div>
+                    <button class="button button-primary cart-checkout-link" type="submit">Save address</button>
+                </form>
+            }
+        </section>
+    </main>
+</body>
+</html>

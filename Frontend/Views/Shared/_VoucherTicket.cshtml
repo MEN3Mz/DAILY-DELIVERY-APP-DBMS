@@ -1,0 +1,17 @@
+@model (string Code, bool IsPercentage, decimal Amount, DateTime ExpiresAt, decimal? Savings, string? Status)
+@{
+    var discount = Model.IsPercentage ? $"{Model.Amount:0.##}%" : $"EGP {Model.Amount:0.00}";
+}
+<span class="voucher-discount"><strong>@discount</strong><small>OFF</small></span>
+<span class="voucher-information">
+    <strong>@Model.Code</strong>
+    <span>Expires @Model.ExpiresAt.ToString("d MMM yyyy")</span>
+    @if (Model.Savings is decimal savings)
+    {
+        <span>@Model.Status · Save EGP @savings.ToString("0.00")</span>
+    }
+    else if (Model.Status is not null)
+    {
+        <span>@Model.Status</span>
+    }
+</span>

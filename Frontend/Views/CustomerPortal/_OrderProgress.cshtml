@@ -1,0 +1,19 @@
+@model Frontend.ViewModels.CustomerPortalDelivery
+@{ var stage = Model.Status switch { "Placed" => 0, "Assigned" => 1, "Picked Up" => 2, "Delivered" => 3, _ => -1 }; }
+@if (stage < 0)
+{
+    <p class="@(Model.Status == "Cancelled" ? "order-status-cancelled" : "")">@Model.Status</p>
+}
+else
+{
+    var stages = new[] { "Placed", "Rider assigned", "On the way", "Delivered" };
+    <ol class="order-progress" aria-label="Delivery progress">
+        @for (var step = 0; step < stages.Length; step++)
+        {
+            <li class="@(step < stage || stage == 3 ? "is-complete" : step == stage ? "is-current" : "")" aria-current="@(step == stage ? "step" : null)">
+                <span class="order-progress-dot" aria-hidden="true">@(step < stage || stage == 3 ? "✓" : "")</span>
+                <span>@stages[step]</span>
+            </li>
+        }
+    </ol>
+}

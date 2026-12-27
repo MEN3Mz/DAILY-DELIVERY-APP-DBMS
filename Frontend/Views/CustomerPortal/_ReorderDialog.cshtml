@@ -1,0 +1,39 @@
+@model (Frontend.ViewModels.CustomerPortalOrder Order, IReadOnlyList<Frontend.ViewModels.CustomerSavedAddress> Addresses, bool FromTracking)
+@{
+    var orderId = Model.Order.Id;
+    var eligibleAddresses = Model.Addresses.Where(address => address.ZoneId == Model.Order.ShippingZoneId).ToArray();
+}
+<dialog class="action-dialog order-dialog" id="reorder-@orderId" aria-labelledby="reorder-title-@orderId">
+    <h2 id="reorder-title-@orderId">Reorder #@orderId</h2>
+    @if (eligibleAddresses.Length == 0)
+    {
+        <p>You have no saved addresses in @Model.Order.ShippingZone, the original delivery zone.</p>
+        <div class="card-action-line">
+            <button type="button" class="market-toggle" command="close" commandfor="reorder-@orderId">Close</button>
+            <a class="button button-primary" asp-controller="CustomerAddress" asp-action="Addresses">Manage addresses</a>
+        </div>
+    }
+    else
+    {
+    <form class="checkout-payment-form" method="post" asp-action="OrderAction" asp-route-id="@orderId">
+        <input type="hidden" name="actionType" value="Reorder">
+        @if (Model.FromTracking)
+        {
+            <input type="hidden" name="fromTracking" value="true">
+        }
+        <label>Deliver reorder to
+            <select name="addressId" required>
+                <option value="">Choose a saved address</option>
+                @foreach (var address in eligibleAddresses)
+                {
+                    <option value="@address.Id">@address.Description · @address.ZoneName</option>
+                }
+            </select>
+        </label>
+        <div class="card-action-line">
+            <button type="button" class="market-toggle" command="close" commandfor="reorder-@orderId">Close</button>
+            <button type="submit" class="button button-primary">Reorder</button>
+        </div>
+    </form>
+    }
+</dialog>

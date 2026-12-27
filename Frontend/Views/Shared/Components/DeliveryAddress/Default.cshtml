@@ -1,0 +1,87 @@
+@model Frontend.ViewModels.CustomerDeliveryAddressViewModel
+@{
+    var activeZone = Model.Addresses.FirstOrDefault(address => address.IsActive)?.ZoneName;
+}
+
+@if (Model.ReturnTo == "checkout")
+{
+    <div class="market-address checkout-header-address">
+        <span class="market-location-label">Deliver to</span>
+        <strong>@(Model.CurrentAddress ?? "No active address")</strong>
+        @if (!string.IsNullOrWhiteSpace(activeZone))
+        {
+            <span class="market-active-zone">@activeZone</span>
+        }
+    </div>
+}
+else
+{
+    <details class="market-address" id="delivery-address-menu">
+        <summary>
+            <span class="market-location-meta">
+                <span class="market-location-label">Deliver to</span>
+                @if (!string.IsNullOrWhiteSpace(Model.CurrentAddress))
+                {
+                    <span class="market-location-active">Active address</span>
+                }
+            </span>
+            <strong>@(Model.CurrentAddress ?? "Choose an address")</strong>
+            @if (Model.CurrentAddress is not null && !string.IsNullOrWhiteSpace(activeZone))
+            {
+                <span class="market-active-zone">@activeZone</span>
+            }
+        </summary>
+        <div class="market-address-menu">
+            @if (Model.IsUnavailable)
+            {
+                <p class="market-address-empty">Saved addresses are temporarily unavailable.</p>
+            }
+            else if (Model.Addresses.Count == 0)
+            {
+                <p class="market-address-empty">No saved addresses yet.</p>
+            }
+            else
+            {
+                <ul aria-label="Saved delivery addresses">
+                    @foreach (var address in Model.Addresses)
+                    {
+                        <li>
+                            @if (address.IsActive)
+                            {
+                                <div class="market-address-option" aria-current="true">
+                                    <strong>@address.Description</strong>
+                                    <span>@address.ZoneName <strong class="account-status">Active address</strong></span>
+                                </div>
+                            }
+                            else
+                            {
+                                <form method="post" asp-controller="CustomerAddress" asp-action="SelectAddress" asp-antiforgery="true">
+                                    <input type="hidden" name="addressId" value="@address.Id">
+                                    <input type="hidden" name="returnTo" value="@Model.ReturnTo">
+                                    <button type="submit" class="market-address-option" disabled="@(Model.CartZoneId is int zoneId && zoneId != address.ZoneId)">
+                                        <strong>@address.Description</strong>
+                                        <span>@address.ZoneName
+                                            @if (Model.CartZoneId is int cartZoneId && cartZoneId != address.ZoneId)
+                                            {
+                                                <text> · Outside your cart’s delivery zone</text>
+                                            }
+                                        </span>
+                                    </button>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            <a class="market-address-new" asp-controller="CustomerAddress" asp-action="NewAddress"
+               asp-route-returnTo="@Model.ReturnTo">Add a new address</a>
+        </div>
+    </details>
+}
+@if (Model.WalletBalance is decimal balance)
+{
+    <div class="market-wallet">
+        <span class="local-icon icon-wallet" aria-hidden="true"></span>
+        <strong>Wallet: EGP @balance.ToString("0.00")</strong>
+    </div>
+}

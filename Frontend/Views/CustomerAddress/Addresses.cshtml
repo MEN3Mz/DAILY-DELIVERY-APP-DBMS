@@ -1,0 +1,88 @@
+@model Frontend.ViewModels.CustomerNewAddressViewModel
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Addresses · Daily</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <partial name="_CustomerThemeHead" />
+</head>
+<body class="customer-page">
+    <partial name="~/Views/Customer/_CustomerHeader.cshtml"
+             model="new Frontend.ViewModels.CustomerHeaderViewModel(Model.Address, Model.CartQuantity, AddressReturnTo: Model.ReturnTo)" />
+    <main>
+        <page-container class="cart-page account-overview-page">
+        <h1>Addresses</h1>
+        @if (Frontend.ViewModels.CustomerNotices.ShouldDisplay(Model.Notice))
+        {
+            <p class="cart-notice" role="status">@Model.Notice</p>
+        }
+        <div class="account-overview">
+            <partial name="_AccountProfileSidebar" model="Model.Profile" />
+            <div class="account-overview-content">
+                <section id="saved-addresses" class="account-section" aria-labelledby="saved-addresses-title">
+                    <div class="account-section-heading">
+                        <h2 id="saved-addresses-title">Delivery addresses</h2>
+                        <a class="button button-primary" asp-action="NewAddress" asp-route-returnTo="addresses"><span aria-hidden="true">+</span> Add address</a>
+                    </div>
+                    @if (Model.Saved.Count == 0)
+                    {
+                        <p>No saved addresses yet.</p>
+                    }
+                    @foreach (var address in Model.Saved)
+                    {
+                        <article class="saved-address-row">
+                            <span class="account-icon-tile"><span class="local-icon icon-pin" aria-hidden="true"></span></span>
+                            <div class="saved-address-text">
+                                <div class="saved-address-title">
+                                    <h3>@address.Description</h3>
+                                    @if (address.IsActive)
+                                    {
+                                        <span class="account-status">Active</span>
+                                    }
+                                </div>
+                                <p>@address.ZoneName</p>
+                            </div>
+                            <div class="saved-address-actions">
+                                <button type="button" class="market-toggle account-icon-action" aria-label="Edit @address.Description" title="Edit address" command="show-modal" commandfor="edit-address-@address.Id"><span class="local-icon icon-edit" aria-hidden="true"></span></button>
+                                <button type="button" class="market-toggle account-icon-action danger-action" aria-label="Delete @address.Description" title="Delete address" command="show-modal" commandfor="delete-address-@address.Id"><span class="local-icon icon-trash" aria-hidden="true"></span></button>
+                            </div>
+                            <dialog class="action-dialog" id="edit-address-@address.Id" aria-labelledby="edit-title-@address.Id">
+                                <h2 id="edit-title-@address.Id">Edit address</h2>
+                                <form method="post" asp-action="ChangeAddress" class="management-fields">
+                                    <input type="hidden" name="addressId" value="@address.Id">
+                                    <label>Address<input name="description" value="@address.Description" maxlength="150" required></label>
+                                    <label>Zone<select name="zoneId">
+                                        @foreach (var zone in Model.Zones)
+                                        {
+                                            <option selected="@(zone.Id == address.ZoneId)" value="@zone.Id">@zone.Name</option>
+                                        }
+                                    </select></label>
+                                    <div class="card-action-line">
+                                        <button type="button" class="market-toggle" command="close" commandfor="edit-address-@address.Id">Close</button>
+                                        <button class="button button-primary" name="operation" value="update">Save changes</button>
+                                    </div>
+                                </form>
+                            </dialog>
+                            <dialog class="action-dialog" id="delete-address-@address.Id" aria-labelledby="delete-title-@address.Id">
+                                <h2 id="delete-title-@address.Id">Delete address?</h2>
+                                <form method="post" asp-action="ChangeAddress" class="management-fields">
+                                    <input type="hidden" name="addressId" value="@address.Id">
+                                    <p>Remove <strong>@address.Description</strong> from your saved addresses?</p>
+                                    <div class="card-action-line">
+                                        <button type="button" class="market-toggle" command="close" commandfor="delete-address-@address.Id" autofocus>Keep address</button>
+                                        <button class="button danger-action" name="operation" value="delete">Confirm deletion</button>
+                                    </div>
+                                </form>
+                            </dialog>
+                        </article>
+                    }
+                </section>
+            </div>
+        </div>
+        </page-container>
+    </main>
+</body>
+</html>
